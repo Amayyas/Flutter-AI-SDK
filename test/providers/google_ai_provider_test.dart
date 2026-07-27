@@ -331,13 +331,15 @@ void main() {
     });
 
     test('parses implicit cache hits from usageMetadata', () async {
-      stubPost(googleAIResponse(
-        usageMetadata: {
-          'promptTokenCount': 1000,
-          'candidatesTokenCount': 5,
-          'cachedContentTokenCount': 700,
-        },
-      ),);
+      stubPost(
+        googleAIResponse(
+          usageMetadata: {
+            'promptTokenCount': 1000,
+            'candidatesTokenCount': 5,
+            'cachedContentTokenCount': 700,
+          },
+        ),
+      );
       final provider = buildProvider(const AIConfig(apiKey: 'key'));
       final response = await provider.chat([Message.user('Hi')]);
 
@@ -409,11 +411,13 @@ void main() {
   group('countTokens', () {
     test('calls the countTokens endpoint with a generateContentRequest',
         () async {
-      when(() => client.post(
-            any(),
-            body: any(named: 'body'),
-            headers: any(named: 'headers'),
-          ),).thenAnswer((_) async => jsonResponse({'totalTokens': 42}));
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer((_) async => jsonResponse({'totalTokens': 42}));
       final provider = buildProvider(
         const AIConfig(apiKey: 'g-key', maxTokens: 1024),
       );
@@ -421,11 +425,13 @@ void main() {
       final tokens = await provider.countTokens([Message.user('Hi')]);
 
       expect(tokens, 42);
-      final captured = verify(() => client.post(
-            captureAny(),
-            body: captureAny(named: 'body'),
-            headers: any(named: 'headers'),
-          ),).captured;
+      final captured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
       expect(captured[0] as String, contains(':countTokens'));
       final body = captured[1] as Map<String, dynamic>;
       final request = body['generateContentRequest'] as Map<String, dynamic>;

@@ -337,13 +337,15 @@ void main() {
     });
 
     test('parses automatic prompt cache hits', () async {
-      stubPost(openAIResponse(
-        usage: {
-          'prompt_tokens': 1000,
-          'completion_tokens': 5,
-          'prompt_tokens_details': {'cached_tokens': 900},
-        },
-      ),);
+      stubPost(
+        openAIResponse(
+          usage: {
+            'prompt_tokens': 1000,
+            'completion_tokens': 5,
+            'prompt_tokens_details': {'cached_tokens': 900},
+          },
+        ),
+      );
       final provider = buildProvider(const AIConfig(apiKey: 'key'));
       final response = await provider.chat([Message.user('Hi')]);
 
@@ -505,11 +507,13 @@ void main() {
       ]);
 
       expect(tokens, greaterThan(0));
-      verifyNever(() => client.post(
-            any(),
-            body: any(named: 'body'),
-            headers: any(named: 'headers'),
-          ),);
+      verifyNever(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      );
     });
   });
 
