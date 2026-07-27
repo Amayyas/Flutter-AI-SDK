@@ -78,6 +78,8 @@ library;
 export 'src/config/config.dart';
 // Context Management
 export 'src/context/context.dart';
+// Embeddings
+export 'src/embeddings/embeddings.dart';
 // Errors
 export 'src/errors/errors.dart';
 // Core exports

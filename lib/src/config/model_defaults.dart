@@ -28,6 +28,18 @@ class DefaultModels {
   /// Default OpenRouter model.
   static const String openrouter = 'openrouter/auto';
 
+  /// Default OpenAI embedding model.
+  static const String openaiEmbedding = 'text-embedding-3-small';
+
+  /// Default Google AI embedding model.
+  static const String googleAIEmbedding = 'gemini-embedding-001';
+
+  /// Default Ollama embedding model.
+  static const String ollamaEmbedding = 'embeddinggemma';
+
+  /// Default Mistral embedding model.
+  static const String mistralEmbedding = 'mistral-embed';
+
   /// Gets the default model for a provider.
   static String forProvider(AIProvider provider) => switch (provider) {
         AIProvider.openai => openai,
