@@ -1,6 +1,7 @@
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/openai_compatible/openai_compatible_provider.dart';
+import 'package:meta/meta.dart';
 
 /// DeepSeek provider implementation.
 ///
@@ -37,6 +38,17 @@ class DeepSeekProvider extends OpenAICompatibleProvider {
             ModelCapability.jsonMode,
             ModelCapability.streaming,
             ModelCapability.systemPrompt,
+            ModelCapability.thinking,
           },
         );
+
+  // DeepSeek's v4 models require explicitly opting into `reasoning_content`
+  // via a top-level `thinking` field — it isn't returned by default.
+  @override
+  @protected
+  Map<String, dynamic> get extraRequestFields => config.thinking != null
+      ? {
+          'thinking': {'type': 'enabled'},
+        }
+      : const {};
 }

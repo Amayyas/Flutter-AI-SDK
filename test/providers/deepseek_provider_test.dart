@@ -57,6 +57,24 @@ void main() {
     ).thenAnswer((_) async => jsonResponse(data ?? deepSeekResponse()));
   }
 
+  /// Runs a chat and returns the captured request body.
+  Future<Map<String, dynamic>> capturedBody(
+    AIConfig config, {
+    List<Message>? messages,
+  }) async {
+    stubPost();
+    final provider = buildProvider(config);
+    await provider.chat(messages ?? [Message.user('Hi')]);
+    final captured = verify(
+      () => client.post(
+        any(),
+        body: captureAny(named: 'body'),
+        headers: any(named: 'headers'),
+      ),
+    ).captured;
+    return captured.single as Map<String, dynamic>;
+  }
+
   group('DeepSeekProvider metadata', () {
     test('exposes provider type, default model and capabilities', () {
       final provider = buildProvider(const AIConfig(apiKey: 'key'));
@@ -68,6 +86,7 @@ void main() {
       expect(provider.hasCapability(ModelCapability.jsonMode), isTrue);
       expect(provider.hasCapability(ModelCapability.streaming), isTrue);
       expect(provider.hasCapability(ModelCapability.systemPrompt), isTrue);
+      expect(provider.hasCapability(ModelCapability.thinking), isTrue);
       // DeepSeek doesn't support vision.
       expect(provider.hasCapability(ModelCapability.vision), isFalse);
     });
@@ -173,7 +192,7 @@ void main() {
       expect(call.arguments, {'city': 'Beijing'});
     });
 
-    test('ignores unmapped reasoning_content instead of throwing', () async {
+    test('maps reasoning_content into ThinkingContent', () async {
       stubPost(
         deepSeekResponse(
           message: {
@@ -187,6 +206,76 @@ void main() {
       final response = await provider.chat([Message.user('2+2?')]);
 
       expect(response.text, 'The answer is 4.');
+      expect(response.thinking, '2 + 2 = 4');
+      expect(response.hasThinking, isTrue);
+    });
+  });
+
+  group('thinking', () {
+    test('sends thinking: enabled only when ThinkingConfig is set', () async {
+      stubPost();
+      final provider = buildProvider(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+      await provider.chat([Message.user('Hi')]);
+
+      final body = verify(
+        () => client.post(
+          any(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured.single as Map<String, dynamic>;
+      expect(body['thinking'], {'type': 'enabled'});
+    });
+
+    test('omits thinking field when ThinkingConfig is not set', () async {
+      final body = await capturedBody(const AIConfig(apiKey: 'key'));
+
+      expect(body.containsKey('thinking'), isFalse);
+    });
+
+    test('emits thinking deltas separately from text deltas', () async {
+      when(
+        () => client.postStream(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer(
+        (_) => Stream.fromIterable([
+          sse({
+            'choices': [
+              {
+                'delta': {'reasoning_content': 'Thinking...'},
+              },
+            ],
+          }),
+          sse({
+            'choices': [
+              {
+                'delta': {'content': 'Answer.'},
+              },
+            ],
+          }),
+          sse({
+            'choices': [
+              {'delta': <String, dynamic>{}, 'finish_reason': 'stop'},
+            ],
+          }),
+          'data: [DONE]',
+        ]),
+      );
+      final provider = buildProvider(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+      final chunks = await provider.streamChat([Message.user('Hi')]).toList();
+
+      final thinkingText =
+          chunks.where((c) => c.isThinkingDelta).map((c) => c.delta).join();
+      final text = chunks.where((c) => c.isDelta).map((c) => c.delta).join();
+      expect(thinkingText, 'Thinking...');
+      expect(text, 'Answer.');
     });
   });
 

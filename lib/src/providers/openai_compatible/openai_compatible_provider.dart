@@ -3,6 +3,7 @@ import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/openai/openai_mapper.dart';
 import 'package:flutter_ai_sdk/src/utils/http_client.dart';
+import 'package:meta/meta.dart';
 
 /// Base for providers that expose an OpenAI-compatible chat completions API
 /// (identical request/response wire format, different endpoint and models).
@@ -52,7 +53,7 @@ abstract class OpenAICompatibleProvider extends BaseProvider {
       config: config,
       model: model,
       stream: false,
-    );
+    )..addAll(extraRequestFields);
     final response = await _client.post(_chatEndpoint, body: body);
 
     return _mapper.parseResponse(
@@ -68,9 +69,16 @@ abstract class OpenAICompatibleProvider extends BaseProvider {
       config: config,
       model: model,
       stream: true,
-    );
+    )..addAll(extraRequestFields);
     return _client.postStream(_chatEndpoint, body: body);
   }
+
+  /// Extra top-level fields merged into every request body.
+  ///
+  /// Lets subclasses opt into non-standard fields (e.g. DeepSeek's
+  /// `thinking`) without the shared [OpenAIMapper] knowing about them.
+  @protected
+  Map<String, dynamic> get extraRequestFields => const {};
 
   @override
   StreamChunk? parseStreamChunk(String rawChunk) =>
