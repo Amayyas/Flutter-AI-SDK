@@ -1,0 +1,83 @@
+import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/models/models.dart';
+import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
+import 'package:flutter_ai_sdk/src/providers/openai/openai_mapper.dart';
+import 'package:flutter_ai_sdk/src/utils/http_client.dart';
+
+/// Base for providers that expose an OpenAI-compatible chat completions API
+/// (identical request/response wire format, different endpoint and models).
+///
+/// Used by `MistralProvider`, `XAIProvider`, `DeepSeekProvider` and
+/// `OpenRouterProvider` — each is a thin subclass that only fixes the
+/// endpoint, default model and capabilities; the request building, response
+/// parsing and SSE decoding are all reused from [OpenAIMapper] unchanged.
+abstract class OpenAICompatibleProvider extends BaseProvider {
+  /// Creates an [OpenAICompatibleProvider].
+  ///
+  /// A custom HTTP [client] can be injected, mainly for testing.
+  OpenAICompatibleProvider(
+    super.config, {
+    required this.providerType,
+    required this.defaultModel,
+    required this.capabilities,
+    required String defaultBaseUrl,
+    AIHttpClient? client,
+  })  : _defaultBaseUrl = defaultBaseUrl,
+        _client = client ?? AIHttpClient(config);
+
+  @override
+  final AIProvider providerType;
+
+  @override
+  final String defaultModel;
+
+  @override
+  final Set<ModelCapability> capabilities;
+
+  final String _defaultBaseUrl;
+  final AIHttpClient _client;
+
+  static const OpenAIMapper _mapper = OpenAIMapper();
+
+  /// Chat completions endpoint, honoring a custom [AIConfig.baseUrl].
+  String get _chatEndpoint =>
+      '${config.baseUrl ?? _defaultBaseUrl}/chat/completions';
+
+  @override
+  Future<AIResponse> chat(List<Message> messages) async {
+    validateConfig();
+
+    final body = _mapper.buildRequestBody(
+      messages,
+      config: config,
+      model: model,
+      stream: false,
+    );
+    final response = await _client.post(_chatEndpoint, body: body);
+
+    return _mapper.parseResponse(
+      response.data as Map<String, dynamic>,
+      provider: providerType,
+    );
+  }
+
+  @override
+  Stream<String> openStream(List<Message> messages) {
+    final body = _mapper.buildRequestBody(
+      messages,
+      config: config,
+      model: model,
+      stream: true,
+    );
+    return _client.postStream(_chatEndpoint, body: body);
+  }
+
+  @override
+  StreamChunk? parseStreamChunk(String rawChunk) =>
+      _mapper.parseStreamChunk(rawChunk);
+
+  @override
+  void dispose() {
+    _client.dispose();
+  }
+}
