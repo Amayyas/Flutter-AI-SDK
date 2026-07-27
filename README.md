@@ -3,7 +3,7 @@
 A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropic, Google AI, Mistral, xAI, DeepSeek, OpenRouter) with streaming, context management, and multimodal support.
 
 [![CI](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml/badge.svg)](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
+[![Version](https://img.shields.io/badge/version-1.8.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## Features
@@ -21,6 +21,7 @@ A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropi
 - 💾 **Prompt Caching** - Up to 90% cheaper repeated contexts (`PromptCaching`)
 - 🗄️ **Persistence** - Save and restore conversations across restarts (`Memory`)
 - 🧠 **Thinking/Reasoning** - Surface model reasoning (Anthropic, Google AI, DeepSeek)
+- 🔎 **Embeddings** - Vectors for semantic search / RAG (OpenAI, Google AI, Ollama, Mistral)
 
 ## Supported Providers
 
@@ -386,6 +387,35 @@ if (tokens > 100000) {
   // Trim the context before sending
 }
 ```
+
+## Embeddings
+
+Generate embedding vectors for semantic search / RAG groundwork. Supported
+on OpenAI, Google AI, Ollama and Mistral — not every chat provider has an
+embeddings API (Anthropic, xAI, DeepSeek and OpenRouter don't), calling
+`embed`/`embedBatch` on those throws `AIFeatureNotSupportedError`:
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.openai,
+  config: AIConfig(apiKey: 'sk-...'),
+);
+
+final vector = await ai.embed('The quick brown fox');
+final vectors = await ai.embedBatch(['First doc', 'Second doc']);
+
+// Compare two vectors (e.g. a query against stored document embeddings)
+final similarity = cosineSimilarity(vector, vectors.first); // -1..1
+```
+
+| Provider | Default model |
+|----------|----------------|
+| OpenAI | `text-embedding-3-small` |
+| Google AI | `gemini-embedding-001` |
+| Ollama | `embeddinggemma` |
+| Mistral | `mistral-embed` |
+
+Override the model per call: `ai.embed('...', model: 'text-embedding-3-large')`.
 
 ## Context Management
 
