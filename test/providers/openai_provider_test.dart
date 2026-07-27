@@ -16,6 +16,12 @@ Response<dynamic> jsonResponse(Map<String, dynamic> data) => Response<dynamic>(
       statusCode: 200,
     );
 
+Response<dynamic> textResponse(String data) => Response<dynamic>(
+      requestOptions: RequestOptions(),
+      data: data,
+      statusCode: 200,
+    );
+
 Map<String, dynamic> openAIResponse({
   Map<String, dynamic>? message,
   String finishReason = 'stop',
@@ -42,6 +48,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(<String, dynamic>{});
+    registerFallbackValue(FormData());
   });
 
   setUp(() {
@@ -609,6 +616,173 @@ void main() {
       expect(
         () => provider.embed(const EmbeddingRequest(input: ['Hi'])),
         throwsA(isA<ArgumentError>()),
+      );
+    });
+  });
+
+  group('batch', () {
+    void stubUploadAndCreate({
+      Map<String, dynamic>? batchResponseData,
+    }) {
+      when(
+        () => client.postMultipart(
+          any(),
+          formData: any(named: 'formData'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer((_) async => jsonResponse({'id': 'file-abc'}));
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer(
+        (_) async => jsonResponse(
+          batchResponseData ?? {'id': 'batch_1', 'status': 'validating'},
+        ),
+      );
+    }
+
+    test('submitBatch uploads a JSONL file then creates the batch', () async {
+      stubUploadAndCreate();
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final job = await provider.submitBatch([
+        BatchRequest(
+          customId: 'q1',
+          messages: [Message.user('Hi')],
+          config: const AIConfig(apiKey: 'key'),
+        ),
+      ]);
+
+      expect(job.id, 'batch_1');
+      expect(job.status, BatchStatus.validating);
+
+      final uploadUrl = verify(
+        () => client.postMultipart(
+          captureAny(),
+          formData: captureAny(named: 'formData'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured.first as String;
+      expect(uploadUrl, 'https://api.openai.com/v1/files');
+
+      final batchCaptured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
+      expect(batchCaptured[0], 'https://api.openai.com/v1/batches');
+      final body = batchCaptured[1] as Map<String, dynamic>;
+      expect(body['input_file_id'], 'file-abc');
+      expect(body['endpoint'], '/v1/chat/completions');
+      expect(body['completion_window'], '24h');
+    });
+
+    test('getBatchStatus parses request_counts (total/completed/failed)',
+        () async {
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer(
+        (_) async => jsonResponse({
+          'id': 'batch_1',
+          'status': 'in_progress',
+          'request_counts': {'total': 10, 'completed': 6, 'failed': 1},
+        }),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final job = await provider.getBatchStatus('batch_1');
+
+      final url = verify(
+        () => client.get(captureAny(), headers: any(named: 'headers')),
+      ).captured.single;
+      expect(url, 'https://api.openai.com/v1/batches/batch_1');
+      expect(job.status, BatchStatus.inProgress);
+      expect(job.isTerminal, isFalse);
+      expect(job.totalRequests, 10);
+      expect(job.completedRequests, 6);
+      expect(job.failedRequests, 1);
+    });
+
+    test('getBatchStatus maps completed to a terminal status', () async {
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer(
+        (_) async => jsonResponse({'id': 'batch_1', 'status': 'completed'}),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final job = await provider.getBatchStatus('batch_1');
+
+      expect(job.status, BatchStatus.completed);
+      expect(job.isTerminal, isTrue);
+    });
+
+    test(
+        'getBatchResults downloads the output file and parses JSONL,'
+        ' matching out-of-order by custom_id', () async {
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer(
+        (_) async => jsonResponse({
+          'id': 'batch_1',
+          'status': 'completed',
+          'output_file_id': 'file-out',
+        }),
+      );
+      final jsonl = [
+        jsonEncode({
+          'custom_id': 'q2',
+          'response': {
+            'status_code': 200,
+            'body': openAIResponse(
+              message: {'role': 'assistant', 'content': 'Second answer'},
+            ),
+          },
+          'error': null,
+        }),
+        jsonEncode({
+          'custom_id': 'q1',
+          'response': null,
+          'error': {'code': 'invalid_request', 'message': 'bad'},
+        }),
+      ].join('\n');
+      when(
+        () => client.get(
+          'https://api.openai.com/v1/files/file-out/content',
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer((_) async => textResponse(jsonl));
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final results = await provider.getBatchResults('batch_1');
+
+      expect(results, hasLength(2));
+      // Results are returned in file order (q2 first) — not submission
+      // order — so callers must match by customId, not by index.
+      final byId = {for (final r in results) r.customId: r};
+      expect(byId['q2']!.isSuccess, isTrue);
+      expect(byId['q2']!.response!.text, 'Second answer');
+      expect(byId['q1']!.isSuccess, isFalse);
+      expect(byId['q1']!.error, {'code': 'invalid_request', 'message': 'bad'});
+    });
+
+    test('getBatchResults throws when the batch has no output file yet',
+        () async {
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer(
+        (_) async => jsonResponse({'id': 'batch_1', 'status': 'in_progress'}),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      expect(
+        () => provider.getBatchResults('batch_1'),
+        throwsA(isA<AIModelError>()),
       );
     });
   });
