@@ -189,6 +189,99 @@ void main() {
         expect(restored.content[1], isA<ImageContent>());
       });
 
+      test('roundtrips a base64 image including its detail level', () {
+        final original = Message.user([
+          const ImageContent.fromBase64(
+            'aGVsbG8=',
+            mimeType: 'image/png',
+            detail: ImageDetail.high,
+          ),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final image = restored.content.single as ImageContent;
+        expect(image.isData, isTrue);
+        expect(image.data, 'aGVsbG8=');
+        expect(image.mimeType, 'image/png');
+        expect(image.detail, ImageDetail.high);
+      });
+
+      test('roundtrips a URL image preserving its detail level', () {
+        final original = Message.user([
+          const ImageContent.fromUrl(
+            'https://example.com/img.jpg',
+            detail: ImageDetail.low,
+          ),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final image = restored.content.single as ImageContent;
+        expect(image.isUrl, isTrue);
+        expect(image.url, 'https://example.com/img.jpg');
+        expect(image.detail, ImageDetail.low);
+      });
+
+      test('roundtrips audio content from a URL', () {
+        final original = Message.user([
+          const AudioContent.fromUrl(
+            'https://example.com/a.mp3',
+            mimeType: 'audio/mp3',
+          ),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final audio = restored.content.single as AudioContent;
+        expect(audio.url, 'https://example.com/a.mp3');
+        expect(audio.mimeType, 'audio/mp3');
+      });
+
+      test('roundtrips base64 audio content', () {
+        final original = Message.user([
+          const AudioContent.fromBase64('aGVsbG8=', mimeType: 'audio/wav'),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final audio = restored.content.single as AudioContent;
+        expect(audio.data, 'aGVsbG8=');
+        expect(audio.mimeType, 'audio/wav');
+      });
+
+      test('roundtrips document content from a URL', () {
+        final original = Message.user([
+          const DocumentContent.fromUrl(
+            'https://example.com/report.pdf',
+            mimeType: 'application/pdf',
+            name: 'report.pdf',
+          ),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final doc = restored.content.single as DocumentContent;
+        expect(doc.url, 'https://example.com/report.pdf');
+        expect(doc.mimeType, 'application/pdf');
+        expect(doc.name, 'report.pdf');
+      });
+
+      test('roundtrips base64 document content', () {
+        final original = Message.user([
+          const DocumentContent.fromBase64(
+            'aGVsbG8=',
+            mimeType: 'application/pdf',
+          ),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final doc = restored.content.single as DocumentContent;
+        expect(doc.data, 'aGVsbG8=');
+        expect(doc.mimeType, 'application/pdf');
+      });
+
       test('handles tool calls serialization', () {
         final original = Message.assistant(
           'Let me check that.',

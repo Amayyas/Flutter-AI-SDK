@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/context/context_manager.dart';
+import 'package:flutter_ai_sdk/src/context/persistence/memory.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/providers.dart';
 
@@ -358,6 +359,36 @@ class FlutterAI {
     ];
     return _provider.countTokens(messages);
   }
+
+  /// Attaches [memory] so the conversation is saved automatically after
+  /// every turn (see [ContextManager.attachMemory]).
+  ///
+  /// Example:
+  /// ```dart
+  /// await ai.attachMemory(InMemoryMemory());
+  /// await ai.chat('Hello!'); // saved automatically
+  /// ```
+  Future<void> attachMemory(Memory memory) =>
+      _contextManager.attachMemory(memory);
+
+  /// Stops auto-saving to the currently attached memory, if any.
+  Future<void> detachMemory() => _contextManager.detachMemory();
+
+  /// Saves the current conversation to [memory] once, without attaching
+  /// it for auto-save.
+  Future<void> saveConversation(Memory memory) =>
+      memory.saveConversation(_contextManager.conversation);
+
+  /// Loads a previously saved conversation from [memory], replacing the
+  /// current one. Returns `false` if no conversation with that [id] exists.
+  ///
+  /// Example:
+  /// ```dart
+  /// final restored = await ai.loadConversation(memory, savedId);
+  /// if (restored) print('Resumed: ${ai.conversation.title}');
+  /// ```
+  Future<bool> loadConversation(Memory memory, String id) =>
+      _contextManager.loadFromMemory(memory, id);
 
   /// Clears the conversation context.
   void clearContext() {

@@ -205,7 +205,48 @@ class Message with Equatable {
         return TextContent(json['text'] as String);
       case 'image_url':
         final imageUrl = json['image_url'] as Map<String, dynamic>;
-        return ImageContent.fromUrl(imageUrl['url'] as String);
+        final url = imageUrl['url'] as String;
+        final detail = ImageDetail.values.firstWhere(
+          (d) => d.name == imageUrl['detail'],
+          orElse: () => ImageDetail.auto,
+        );
+        // A base64 image is serialized as a data: URI (see
+        // ImageContent.toJson) — decode it back into base64 form instead of
+        // treating it as an external URL.
+        final dataUriMatch =
+            RegExp(r'^data:(.+?);base64,(.+)$').firstMatch(url);
+        if (dataUriMatch != null) {
+          return ImageContent.fromBase64(
+            dataUriMatch.group(2)!,
+            mimeType: dataUriMatch.group(1)!,
+            detail: detail,
+          );
+        }
+        return ImageContent.fromUrl(url, detail: detail);
+      case 'audio':
+        final audio = json['audio'] as Map<String, dynamic>;
+        final mimeType = audio['mime_type'] as String;
+        return audio['url'] != null
+            ? AudioContent.fromUrl(audio['url'] as String, mimeType: mimeType)
+            : AudioContent.fromBase64(
+                audio['data'] as String,
+                mimeType: mimeType,
+              );
+      case 'document':
+        final document = json['document'] as Map<String, dynamic>;
+        final mimeType = document['mime_type'] as String;
+        final name = document['name'] as String?;
+        return document['url'] != null
+            ? DocumentContent.fromUrl(
+                document['url'] as String,
+                mimeType: mimeType,
+                name: name,
+              )
+            : DocumentContent.fromBase64(
+                document['data'] as String,
+                mimeType: mimeType,
+                name: name,
+              );
       case 'tool_call':
         return ToolCallContent(
           id: json['id'] as String,

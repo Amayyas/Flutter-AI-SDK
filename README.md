@@ -3,7 +3,7 @@
 A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropic, Google AI) with streaming, context management, and multimodal support.
 
 [![CI](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml/badge.svg)](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## Features
@@ -19,6 +19,7 @@ A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropi
 - ⚡ **Error Handling** - Comprehensive error types and retry logic
 - 📊 **Token Counting** - Exact counts via provider endpoints (Anthropic, Google AI) or local estimation
 - 💾 **Prompt Caching** - Up to 90% cheaper repeated contexts (`PromptCaching`)
+- 🗄️ **Persistence** - Save and restore conversations across restarts (`Memory`)
 
 ## Supported Providers
 
@@ -398,6 +399,33 @@ contextManager.updates.listen((update) {
 });
 ```
 
+## Persistence
+
+Save and restore conversations across app restarts via the `Memory`
+interface. The core package ships two dependency-free implementations —
+`InMemoryMemory` and `JsonFileMemory` (mobile/desktop; not available on the
+web) — and stays free of storage dependencies like Hive or SQLite, so you
+plug in whichever backend fits your app.
+
+```dart
+final memory = InMemoryMemory(); // or JsonFileMemory, or your own
+
+// Save the conversation automatically after every turn.
+await ai.attachMemory(memory);
+await ai.chat('Hello!');
+
+// ... later, e.g. after an app restart ...
+final restored = await ai.loadConversation(memory, savedConversationId);
+if (restored) print('Resumed: ${ai.conversation.title}');
+
+// List saved conversations without loading full histories
+final summaries = await memory.listSummaries(); // newest first
+```
+
+See the [Persistence wiki page](https://github.com/Amayyas/Flutter-AI-SDK/wiki/Persistence)
+for `LimitedMemory` (LRU-capped storage) and how to implement `Memory` on
+top of Hive, SQLite, or `shared_preferences`.
+
 ## Provider-Specific Features
 
 ### OpenAI
@@ -471,7 +499,8 @@ lib/src/
 │   ├── anthropic/  openai/  google_ai/  ollama/
 │   └── provider_registry.dart   # factory: AIProvider -> BaseProvider
 ├── runner/       # ToolRunner: automatic tool-calling loop
-├── context/      # Conversation history and memory
+├── context/      # Conversation history
+│   └── persistence/  # Memory interface + InMemoryMemory/JsonFileMemory
 ├── errors/       # Typed error hierarchy
 └── utils/        # HTTP client (retry, SSE/NDJSON), token counting
 ```
