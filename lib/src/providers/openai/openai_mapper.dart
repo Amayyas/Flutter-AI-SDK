@@ -158,7 +158,14 @@ class OpenAIMapper {
   }
 
   /// Parses a response body from the OpenAI API.
-  AIResponse parseResponse(Map<String, dynamic> data) {
+  ///
+  /// [provider] tags the resulting [AIResponse] — OpenAI-compatible
+  /// providers (Mistral, xAI, DeepSeek, OpenRouter...) pass their own
+  /// [AIProvider] value so the response isn't mislabeled as OpenAI.
+  AIResponse parseResponse(
+    Map<String, dynamic> data, {
+    AIProvider provider = AIProvider.openai,
+  }) {
     final choices = data['choices'] as List<dynamic>;
 
     if (choices.isEmpty) {
@@ -205,7 +212,7 @@ class OpenAIMapper {
       toolCalls: toolCalls,
       usage: usage,
       model: data['model'] as String?,
-      provider: AIProvider.openai,
+      provider: provider,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         (data['created'] as int) * 1000,
       ),
