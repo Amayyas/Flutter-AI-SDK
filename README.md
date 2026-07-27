@@ -1,9 +1,9 @@
 # Flutter AI SDK
 
-A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropic, Google AI) with streaming, context management, and multimodal support.
+A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropic, Google AI, Mistral, xAI, DeepSeek, OpenRouter) with streaming, context management, and multimodal support.
 
 [![CI](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml/badge.svg)](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
+[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## Features
@@ -29,6 +29,10 @@ A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropi
 | Anthropic | ✅ | ✅ | ❌ | ✅ | ✅ |
 | Google AI | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Ollama (local) | ✅ | ✅ | ❌ | ✅ | ✅ |
+| Mistral | ✅ | ✅ | ❌ | ✅ | ✅ |
+| xAI (Grok) | ✅ | ✅ | ❌ | ✅ | ✅ |
+| DeepSeek | ✅ | ❌ | ❌ | ✅ | ✅ |
+| OpenRouter | ✅ | ❌ | ❌ | ✅ | ✅ |
 
 ## Installation
 
@@ -487,6 +491,70 @@ final ai = FlutterAI(
 
 Popular models: `llama3.1`, `deepseek-r1`, `qwen3`, `gemma3`, `qwen3-coder`
 
+### Mistral AI
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.mistral,
+  config: AIConfig(
+    apiKey: '...',
+    model: 'mistral-large-latest',
+  ),
+);
+```
+
+Supported models: `mistral-large-latest` and other Mistral chat models
+
+### xAI (Grok)
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.xai,
+  config: AIConfig(
+    apiKey: '...',
+    model: 'grok-4.5',
+  ),
+);
+```
+
+Supported models: `grok-4.5` and other Grok chat models
+
+### DeepSeek
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.deepseek,
+  config: AIConfig(
+    apiKey: '...',
+    model: 'deepseek-v4-flash',
+  ),
+);
+```
+
+Supported models: `deepseek-v4-flash`, `deepseek-v4-pro` and other DeepSeek chat models. No vision support.
+
+### OpenRouter
+
+Routes requests to a wide range of underlying models through a single
+OpenAI-compatible API.
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.openrouter,
+  config: AIConfig(
+    apiKey: '...',
+    model: 'openrouter/auto', // or any model slug listed on openrouter.ai
+    headers: {
+      'HTTP-Referer': 'https://your-app.example.com',
+      'X-OpenRouter-Title': 'Your App Name',
+    },
+  ),
+);
+```
+
+Vision and other capabilities depend on the routed model, so they aren't
+guaranteed by the SDK's declared capabilities.
+
 ## Architecture
 
 The SDK is organized in small, focused modules:
@@ -496,7 +564,7 @@ lib/src/
 ├── config/       # AIConfig, response formats, per-provider defaults
 ├── models/       # Messages, content types (sealed), tools, responses
 ├── providers/    # One folder per provider: thin provider + wire mapper
-│   ├── anthropic/  openai/  google_ai/  ollama/
+│   ├── anthropic/  openai/  google_ai/  ollama/  openai_compatible/
 │   └── provider_registry.dart   # factory: AIProvider -> BaseProvider
 ├── runner/       # ToolRunner: automatic tool-calling loop
 ├── context/      # Conversation history
