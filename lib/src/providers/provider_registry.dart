@@ -5,6 +5,10 @@ import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/google_ai/google_ai_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/ollama/ollama_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/openai/openai_provider.dart';
+import 'package:flutter_ai_sdk/src/providers/openai_compatible/deepseek_provider.dart';
+import 'package:flutter_ai_sdk/src/providers/openai_compatible/mistral_provider.dart';
+import 'package:flutter_ai_sdk/src/providers/openai_compatible/openrouter_provider.dart';
+import 'package:flutter_ai_sdk/src/providers/openai_compatible/xai_provider.dart';
 
 /// Signature for a function that builds a provider from a configuration.
 typedef ProviderFactory = BaseProvider Function(AIConfig config);
@@ -30,6 +34,10 @@ class ProviderRegistry {
     AIProvider.anthropic: AnthropicProvider.new,
     AIProvider.googleAI: GoogleAIProvider.new,
     AIProvider.ollama: OllamaProvider.new,
+    AIProvider.mistral: MistralProvider.new,
+    AIProvider.xai: XAIProvider.new,
+    AIProvider.deepseek: DeepSeekProvider.new,
+    AIProvider.openrouter: OpenRouterProvider.new,
   };
 
   /// Creates a provider instance for [provider] with [config].
