@@ -75,6 +75,8 @@
 /// ```
 library;
 
+// Batch processing
+export 'src/batch/batch.dart';
 export 'src/config/config.dart';
 // Context Management
 export 'src/context/context.dart';

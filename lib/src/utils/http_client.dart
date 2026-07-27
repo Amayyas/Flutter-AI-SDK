@@ -133,6 +133,29 @@ class AIHttpClient {
     }
   }
 
+  /// Makes a multipart/form-data POST request (file uploads).
+  ///
+  /// [url] is the endpoint URL.
+  /// [formData] is the multipart payload (e.g. built with
+  /// `FormData.fromMap`).
+  /// [headers] are optional additional headers.
+  Future<Response<dynamic>> postMultipart(
+    String url, {
+    required FormData formData,
+    Map<String, String>? headers,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        url,
+        data: formData,
+        options: Options(headers: headers),
+      );
+      return response;
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
   /// Makes a GET request.
   Future<Response<dynamic>> get(
     String url, {
