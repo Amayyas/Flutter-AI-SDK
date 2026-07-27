@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/errors/errors.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 
@@ -304,6 +305,36 @@ class OpenAIMapper {
       usage = usage.copyWith(cachedTokens: cached);
     }
     return usage;
+  }
+
+  /// Builds the request body for the OpenAI-compatible embeddings API.
+  Map<String, dynamic> buildEmbeddingRequestBody(
+    List<String> input, {
+    required String model,
+  }) =>
+      {
+        'model': model,
+        'input': input,
+      };
+
+  /// Parses a response body from the OpenAI-compatible embeddings API.
+  EmbeddingResponse parseEmbeddingResponse(Map<String, dynamic> data) {
+    final items = data['data'] as List<dynamic>;
+    final embeddings = items
+        .map(
+          (item) =>
+              ((item as Map<String, dynamic>)['embedding'] as List<dynamic>)
+                  .map((n) => (n as num).toDouble())
+                  .toList(),
+        )
+        .toList();
+    final usage = data['usage'] as Map<String, dynamic>?;
+
+    return EmbeddingResponse(
+      embeddings: embeddings,
+      model: data['model'] as String?,
+      promptTokens: usage?['prompt_tokens'] as int?,
+    );
   }
 
   /// Parses a finish reason string.
