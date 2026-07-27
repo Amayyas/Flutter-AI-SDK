@@ -2,6 +2,26 @@
 
 All notable changes to Flutter AI SDK are documented here.
 
+## 1.9.0 - 2026-07-27
+
+### Batch processing
+
+- **`FlutterAI.submitBatch`/`getBatchStatus`/`getBatchResults`/
+  `waitForBatchCompletion`**: new facade methods for asynchronous batch
+  processing at ~50% lower cost, backed by a new `BatchProvider`
+  interface (kept separate from `BaseProvider` — only Anthropic and
+  OpenAI have a batch API). Throws `AIFeatureNotSupportedError` where
+  unsupported.
+- **Anthropic**: `POST /v1/messages/batches`, polls
+  `processing_status`, parses the JSONL results file.
+- **OpenAI**: uploads a JSONL input file (`purpose=batch`), creates the
+  batch job, polls `status`, downloads and parses the JSONL output file.
+- New `BatchRequest`/`BatchJob`/`BatchResult` models and a `pollBatchJob`
+  helper (exponential backoff, capped) shared by both providers.
+- Batch results are not guaranteed to come back in submission order —
+  always match by `BatchRequest.customId`/`BatchResult.customId`.
+- New `AIHttpClient.postMultipart` for file uploads.
+
 ## 1.8.0 - 2026-07-27
 
 ### Embeddings

@@ -3,7 +3,7 @@
 A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropic, Google AI, Mistral, xAI, DeepSeek, OpenRouter) with streaming, context management, and multimodal support.
 
 [![CI](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml/badge.svg)](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.8.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
+[![Version](https://img.shields.io/badge/version-1.9.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## Features
@@ -22,6 +22,7 @@ A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropi
 - 🗄️ **Persistence** - Save and restore conversations across restarts (`Memory`)
 - 🧠 **Thinking/Reasoning** - Surface model reasoning (Anthropic, Google AI, DeepSeek)
 - 🔎 **Embeddings** - Vectors for semantic search / RAG (OpenAI, Google AI, Ollama, Mistral)
+- 📦 **Batch Processing** - ~50% cheaper async requests (OpenAI, Anthropic)
 
 ## Supported Providers
 
@@ -416,6 +417,51 @@ final similarity = cosineSimilarity(vector, vectors.first); // -1..1
 | Mistral | `mistral-embed` |
 
 Override the model per call: `ai.embed('...', model: 'text-embedding-3-large')`.
+
+## Batch Processing
+
+Submit large numbers of non-latency-sensitive requests asynchronously, at
+**~50% lower cost** than synchronous calls. Supported on OpenAI and
+Anthropic — not every provider has a batch API (Google AI, Ollama, Mistral,
+xAI, DeepSeek and OpenRouter don't), calling batch methods on those throws
+`AIFeatureNotSupportedError`:
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.openai,
+  config: AIConfig(apiKey: 'sk-...'),
+);
+
+final job = await ai.submitBatch([
+  BatchRequest(
+    customId: 'q1',
+    messages: [Message.user('Summarize the plot of Hamlet')],
+    config: ai.config,
+  ),
+  BatchRequest(
+    customId: 'q2',
+    messages: [Message.user('Summarize the plot of Macbeth')],
+    config: ai.config,
+  ),
+]);
+
+// Poll until the job finishes (exponential backoff, capped) — batches can
+// take up to 24h, so this is meant for background/offline workflows.
+await for (final status in ai.waitForBatchCompletion(job.id)) {
+  print('${status.status}: ${status.completedRequests}/${status.totalRequests}');
+}
+
+final results = await ai.getBatchResults(job.id);
+// Results are NOT guaranteed to come back in submission order — match
+// them to requests via customId.
+for (final result in results) {
+  if (result.isSuccess) {
+    print('${result.customId}: ${result.response!.text}');
+  } else {
+    print('${result.customId} failed: ${result.error}');
+  }
+}
+```
 
 ## Context Management
 
