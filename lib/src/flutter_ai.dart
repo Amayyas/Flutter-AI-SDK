@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_ai_sdk/src/batch/batch.dart';
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/context/context_manager.dart';
 import 'package:flutter_ai_sdk/src/context/persistence/memory.dart';
@@ -445,6 +446,63 @@ class FlutterAI {
       );
     }
     return _provider as EmbeddingProvider;
+  }
+
+  /// Submits [requests] as a new batch job, typically at a reduced cost
+  /// compared to synchronous requests (non-latency-sensitive workloads).
+  ///
+  /// Throws [AIFeatureNotSupportedError] if the current provider doesn't
+  /// implement [BatchProvider] (only Anthropic and OpenAI currently do).
+  ///
+  /// Example:
+  /// ```dart
+  /// final job = await ai.submitBatch([
+  ///   BatchRequest(
+  ///     customId: 'q1',
+  ///     messages: [Message.user('...')],
+  ///     config: ai.config,
+  ///   ),
+  /// ]);
+  /// ```
+  Future<BatchJob> submitBatch(List<BatchRequest> requests) =>
+      _batchProvider.submitBatch(requests);
+
+  /// Fetches the current status of the batch job [batchId].
+  Future<BatchJob> getBatchStatus(String batchId) =>
+      _batchProvider.getBatchStatus(batchId);
+
+  /// Fetches the results of the (terminal) batch job [batchId].
+  ///
+  /// Results are not guaranteed to come back in submission order — match
+  /// them to requests via `BatchResult.customId`.
+  Future<List<BatchResult>> getBatchResults(String batchId) =>
+      _batchProvider.getBatchResults(batchId);
+
+  /// Polls the batch job [batchId] until it reaches a terminal state,
+  /// yielding every intermediate [BatchJob] (including the final one).
+  ///
+  /// Uses exponential backoff between polls — see [pollBatchJob].
+  Stream<BatchJob> waitForBatchCompletion(
+    String batchId, {
+    Duration initialInterval = const Duration(seconds: 5),
+    Duration maxInterval = const Duration(seconds: 60),
+  }) =>
+      pollBatchJob(
+        _batchProvider,
+        batchId,
+        initialInterval: initialInterval,
+        maxInterval: maxInterval,
+      );
+
+  /// The provider cast to [BatchProvider], if it supports batch processing.
+  BatchProvider get _batchProvider {
+    if (_provider is! BatchProvider) {
+      throw AIFeatureNotSupportedError(
+        message: '${_providerType.name} does not support batch processing',
+        feature: 'batch',
+      );
+    }
+    return _provider as BatchProvider;
   }
 
   /// Disposes resources.

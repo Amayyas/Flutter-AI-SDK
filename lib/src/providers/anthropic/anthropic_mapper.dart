@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_ai_sdk/src/batch/batch.dart';
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 
@@ -375,4 +376,89 @@ class AnthropicMapper {
         'refusal' => FinishReason.contentFilter,
         _ => FinishReason.unknown,
       };
+
+  /// Builds the request body for the Anthropic message batches API.
+  Map<String, dynamic> buildBatchRequestBody(
+    List<BatchRequest> requests, {
+    required String defaultModel,
+  }) =>
+      {
+        'requests': requests
+            .map(
+              (request) => {
+                'custom_id': request.customId,
+                'params': buildRequestBody(
+                  request.messages,
+                  config: request.config,
+                  model: request.config.model ?? defaultModel,
+                  stream: false,
+                ),
+              },
+            )
+            .toList(),
+      };
+
+  /// Parses a batch job status response.
+  BatchJob parseBatchJob(Map<String, dynamic> data) {
+    final counts = data['request_counts'] as Map<String, dynamic>?;
+    final succeeded = counts?['succeeded'] as int?;
+    final errored = counts?['errored'] as int?;
+    final canceled = counts?['canceled'] as int?;
+    final expired = counts?['expired'] as int?;
+    final processing = counts?['processing'] as int?;
+
+    return BatchJob(
+      id: data['id'] as String,
+      status: parseBatchStatus(data['processing_status'] as String?),
+      totalRequests: counts == null
+          ? null
+          : (succeeded ?? 0) +
+              (errored ?? 0) +
+              (canceled ?? 0) +
+              (expired ?? 0) +
+              (processing ?? 0),
+      completedRequests: succeeded,
+      failedRequests: counts == null
+          ? null
+          : (errored ?? 0) + (canceled ?? 0) + (expired ?? 0),
+      metadata: {'raw': data},
+    );
+  }
+
+  /// Parses a batch job processing status.
+  BatchStatus parseBatchStatus(String? status) => switch (status) {
+        'ended' => BatchStatus.completed,
+        _ => BatchStatus.inProgress,
+      };
+
+  /// Parses a batch results JSONL body (one JSON object per line).
+  List<BatchResult> parseBatchResults(String jsonl) {
+    final results = <BatchResult>[];
+
+    for (final line in jsonl.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) continue;
+
+      final data = jsonDecode(trimmed) as Map<String, dynamic>;
+      final customId = data['custom_id'] as String;
+      final result = data['result'] as Map<String, dynamic>;
+      final type = result['type'] as String?;
+
+      if (type == 'succeeded') {
+        final message = result['message'] as Map<String, dynamic>;
+        results.add(
+          BatchResult(customId: customId, response: parseResponse(message)),
+        );
+      } else {
+        results.add(
+          BatchResult(
+            customId: customId,
+            error: result['error'] ?? {'type': type},
+          ),
+        );
+      }
+    }
+
+    return results;
+  }
 }

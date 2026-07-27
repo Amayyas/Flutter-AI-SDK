@@ -16,6 +16,12 @@ Response<dynamic> jsonResponse(Map<String, dynamic> data) => Response<dynamic>(
       statusCode: 200,
     );
 
+Response<dynamic> textResponse(String data) => Response<dynamic>(
+      requestOptions: RequestOptions(),
+      data: data,
+      statusCode: 200,
+    );
+
 Map<String, dynamic> anthropicResponse({
   List<Map<String, dynamic>>? content,
   String stopReason = 'end_turn',
@@ -783,6 +789,148 @@ void main() {
       final chunks = await provider.streamChat([Message.user('Hi')]).toList();
 
       expect(chunks.where((c) => c.isDelta), hasLength(1));
+    });
+  });
+
+  group('batch', () {
+    test('submitBatch targets the batches endpoint with custom_id/params',
+        () async {
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer(
+        (_) async => jsonResponse({
+          'id': 'batch_1',
+          'processing_status': 'in_progress',
+        }),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final job = await provider.submitBatch([
+        BatchRequest(
+          customId: 'q1',
+          messages: [Message.user('Hi')],
+          config: const AIConfig(apiKey: 'key'),
+        ),
+      ]);
+
+      expect(job.id, 'batch_1');
+      expect(job.status, BatchStatus.inProgress);
+      final captured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
+      expect(captured[0], 'https://api.anthropic.com/v1/messages/batches');
+      final body = captured[1] as Map<String, dynamic>;
+      final requests = body['requests'] as List<dynamic>;
+      final request = requests.single as Map<String, dynamic>;
+      expect(request['custom_id'], 'q1');
+      final params = request['params'] as Map<String, dynamic>;
+      expect(params['model'], DefaultModels.anthropic);
+      expect(params['messages'] as List<dynamic>, hasLength(1));
+    });
+
+    test('getBatchStatus parses request_counts into totals', () async {
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer(
+        (_) async => jsonResponse({
+          'id': 'batch_1',
+          'processing_status': 'in_progress',
+          'request_counts': {
+            'processing': 2,
+            'succeeded': 3,
+            'errored': 1,
+            'canceled': 0,
+            'expired': 0,
+          },
+        }),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final job = await provider.getBatchStatus('batch_1');
+
+      final url = verify(
+        () => client.get(captureAny(), headers: any(named: 'headers')),
+      ).captured.single;
+      expect(url, 'https://api.anthropic.com/v1/messages/batches/batch_1');
+      expect(job.status, BatchStatus.inProgress);
+      expect(job.isTerminal, isFalse);
+      expect(job.totalRequests, 6);
+      expect(job.completedRequests, 3);
+      expect(job.failedRequests, 1);
+    });
+
+    test('getBatchStatus maps ended to completed (terminal)', () async {
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer(
+        (_) async => jsonResponse({
+          'id': 'batch_1',
+          'processing_status': 'ended',
+        }),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final job = await provider.getBatchStatus('batch_1');
+
+      expect(job.status, BatchStatus.completed);
+      expect(job.isTerminal, isTrue);
+    });
+
+    test('getBatchResults parses JSONL, matching out-of-order by custom_id',
+        () async {
+      final jsonl = [
+        jsonEncode({
+          'custom_id': 'q2',
+          'result': {
+            'type': 'succeeded',
+            'message': anthropicResponse(
+              content: [
+                {'type': 'text', 'text': 'Second answer'},
+              ],
+            ),
+          },
+        }),
+        jsonEncode({
+          'custom_id': 'q1',
+          'result': {
+            'type': 'errored',
+            'error': {'type': 'invalid_request_error', 'message': 'bad'},
+          },
+        }),
+      ].join('\n');
+      when(
+        () => client.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer((_) async => textResponse(jsonl));
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final results = await provider.getBatchResults('batch_1');
+
+      final url = verify(
+        () => client.get(captureAny(), headers: any(named: 'headers')),
+      ).captured.single;
+      expect(
+        url,
+        'https://api.anthropic.com/v1/messages/batches/batch_1/results',
+      );
+      expect(results, hasLength(2));
+      // Results are returned in file order (q2 first) — not submission
+      // order — so callers must match by customId, not by index.
+      final byId = {for (final r in results) r.customId: r};
+      expect(byId['q2']!.isSuccess, isTrue);
+      expect(byId['q2']!.response!.text, 'Second answer');
+      expect(byId['q1']!.isSuccess, isFalse);
+      expect(byId['q1']!.error, {
+        'type': 'invalid_request_error',
+        'message': 'bad',
+      });
     });
   });
 

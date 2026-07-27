@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_ai_sdk/src/batch/batch.dart';
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/errors/errors.dart';
@@ -345,4 +346,80 @@ class OpenAIMapper {
         'tool_calls' => FinishReason.toolCalls,
         _ => FinishReason.unknown,
       };
+
+  /// Builds the batch input JSONL body (one chat completions request per
+  /// line) for the OpenAI Batch API.
+  String buildBatchJsonl(
+    List<BatchRequest> requests, {
+    required String defaultModel,
+  }) =>
+      requests
+          .map(
+            (request) => jsonEncode({
+              'custom_id': request.customId,
+              'method': 'POST',
+              'url': '/v1/chat/completions',
+              'body': buildRequestBody(
+                request.messages,
+                config: request.config,
+                model: request.config.model ?? defaultModel,
+                stream: false,
+              ),
+            }),
+          )
+          .join('\n');
+
+  /// Parses a batch job status response.
+  BatchJob parseBatchJob(Map<String, dynamic> data) {
+    final counts = data['request_counts'] as Map<String, dynamic>?;
+
+    return BatchJob(
+      id: data['id'] as String,
+      status: parseBatchStatus(data['status'] as String?),
+      totalRequests: counts?['total'] as int?,
+      completedRequests: counts?['completed'] as int?,
+      failedRequests: counts?['failed'] as int?,
+      metadata: {'raw': data},
+    );
+  }
+
+  /// Parses a batch job status string.
+  BatchStatus parseBatchStatus(String? status) => switch (status) {
+        'validating' => BatchStatus.validating,
+        'in_progress' || 'finalizing' => BatchStatus.inProgress,
+        'completed' => BatchStatus.completed,
+        'failed' => BatchStatus.failed,
+        'expired' => BatchStatus.expired,
+        'cancelling' => BatchStatus.inProgress,
+        'cancelled' => BatchStatus.cancelled,
+        _ => BatchStatus.inProgress,
+      };
+
+  /// Parses a batch output JSONL body (one JSON object per line).
+  List<BatchResult> parseBatchResults(String jsonl) {
+    final results = <BatchResult>[];
+
+    for (final line in jsonl.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) continue;
+
+      final data = jsonDecode(trimmed) as Map<String, dynamic>;
+      final customId = data['custom_id'] as String;
+      final error = data['error'];
+      final response = data['response'] as Map<String, dynamic>?;
+
+      if (error == null && response != null && response['status_code'] == 200) {
+        final body = response['body'] as Map<String, dynamic>;
+        results.add(
+          BatchResult(customId: customId, response: parseResponse(body)),
+        );
+      } else {
+        results.add(
+          BatchResult(customId: customId, error: error ?? response),
+        );
+      }
+    }
+
+    return results;
+  }
 }
