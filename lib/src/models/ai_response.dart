@@ -58,6 +58,18 @@ class AIResponse with Equatable {
   /// Gets the text content of this response.
   String get text => content.whereType<TextContent>().map((c) => c.text).join();
 
+  /// Gets the thinking/reasoning content of this response, if any.
+  ///
+  /// Null when the model didn't think out loud (not requested via
+  /// `AIConfig.thinking`, or unsupported by the provider/model).
+  String? get thinking {
+    final blocks = content.whereType<ThinkingContent>();
+    return blocks.isEmpty ? null : blocks.map((c) => c.text).join();
+  }
+
+  /// Whether this response contains thinking/reasoning content.
+  bool get hasThinking => content.any((c) => c is ThinkingContent);
+
   /// Whether this response contains tool calls.
   bool get hasToolCalls => toolCalls != null && toolCalls!.isNotEmpty;
 

@@ -89,6 +89,7 @@ void main() {
       expect(provider.hasCapability(ModelCapability.audio), isTrue);
       expect(provider.hasCapability(ModelCapability.vision), isTrue);
       expect(provider.hasCapability(ModelCapability.tools), isTrue);
+      expect(provider.hasCapability(ModelCapability.thinking), isTrue);
     });
   });
 
@@ -181,6 +182,41 @@ void main() {
       final body = await capturedBody(const AIConfig(apiKey: 'key'));
 
       expect(body.containsKey('generationConfig'), isFalse);
+    });
+
+    test('sends thinkingConfig with includeThoughts and thinkingLevel',
+        () async {
+      final body = await capturedBody(
+        const AIConfig(
+          apiKey: 'key',
+          thinking: ThinkingConfig(effort: ThinkingEffort.medium),
+        ),
+      );
+
+      final config = body['generationConfig'] as Map<String, dynamic>;
+      final thinkingConfig = config['thinkingConfig'] as Map<String, dynamic>;
+      expect(thinkingConfig['includeThoughts'], isTrue);
+      expect(thinkingConfig['thinkingLevel'], 'medium');
+    });
+
+    test('omits thinkingLevel without an effort level', () async {
+      final body = await capturedBody(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+
+      final config = body['generationConfig'] as Map<String, dynamic>;
+      final thinkingConfig = config['thinkingConfig'] as Map<String, dynamic>;
+      expect(thinkingConfig['includeThoughts'], isTrue);
+      expect(thinkingConfig.containsKey('thinkingLevel'), isFalse);
+    });
+
+    test('omits thinkingConfig when unset', () async {
+      final body = await capturedBody(
+        const AIConfig(apiKey: 'key', temperature: 0.5),
+      );
+
+      final config = body['generationConfig'] as Map<String, dynamic>;
+      expect(config.containsKey('thinkingConfig'), isFalse);
     });
 
     test('formats tools as functionDeclarations', () async {
@@ -368,6 +404,25 @@ void main() {
       expect(call.arguments, {'city': 'Paris'});
     });
 
+    test('parses thought parts into ThinkingContent', () async {
+      stubPost(
+        googleAIResponse(
+          parts: [
+            {'text': 'Reasoning about it...', 'thought': true},
+            {'text': 'Final answer.'},
+          ],
+        ),
+      );
+      final provider = buildProvider(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+      final response = await provider.chat([Message.user('Hi')]);
+
+      expect(response.thinking, 'Reasoning about it...');
+      expect(response.hasThinking, isTrue);
+      expect(response.text, 'Final answer.');
+    });
+
     test('throws AIContentFilterError when the prompt is blocked', () async {
       stubPost({
         'promptFeedback': {'blockReason': 'SAFETY'},
@@ -511,6 +566,43 @@ void main() {
       expect(last.isDone, isTrue);
       expect(last.finishReason, FinishReason.maxTokens);
       expect(last.usage?.promptTokens, 3);
+    });
+
+    test('emits thinking deltas separately from text deltas', () async {
+      stubStream([
+        sse({
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {'text': 'Thinking...', 'thought': true},
+                ],
+              },
+            },
+          ],
+        }),
+        sse({
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {'text': 'Answer.'},
+                ],
+              },
+            },
+          ],
+        }),
+      ]);
+      final provider = buildProvider(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+      final chunks = await provider.streamChat([Message.user('Hi')]).toList();
+
+      final thinkingText =
+          chunks.where((c) => c.isThinkingDelta).map((c) => c.delta).join();
+      final text = chunks.where((c) => c.isDelta).map((c) => c.delta).join();
+      expect(thinkingText, 'Thinking...');
+      expect(text, 'Answer.');
     });
 
     test('emits tool call chunks for functionCall parts', () async {

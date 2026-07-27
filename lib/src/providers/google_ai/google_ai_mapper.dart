@@ -55,6 +55,13 @@ class GoogleAIMapper {
     if (config.stopSequences != null) {
       generationConfig['stopSequences'] = config.stopSequences;
     }
+    final thinking = config.thinking;
+    if (thinking != null) {
+      generationConfig['thinkingConfig'] = {
+        'includeThoughts': true,
+        if (thinking.effort != null) 'thinkingLevel': thinking.effort!.name,
+      };
+    }
     final responseFormat = config.responseFormat;
     if (responseFormat is JsonResponseFormat) {
       generationConfig['responseMimeType'] = 'application/json';
@@ -229,7 +236,12 @@ class GoogleAIMapper {
         for (final part in parts) {
           final partMap = part as Map<String, dynamic>;
           if (partMap.containsKey('text')) {
-            content.add(TextContent(partMap['text'] as String));
+            final text = partMap['text'] as String;
+            content.add(
+              partMap['thought'] == true
+                  ? ThinkingContent(text)
+                  : TextContent(text),
+            );
           } else if (partMap.containsKey('functionCall')) {
             final fc = partMap['functionCall'] as Map<String, dynamic>;
             toolCalls.add(
@@ -310,9 +322,12 @@ class GoogleAIMapper {
 
       final firstPart = parts.first as Map<String, dynamic>;
 
-      // Text delta
+      // Text delta (or thought summary delta)
       if (firstPart.containsKey('text')) {
-        return StreamChunk.delta(firstPart['text'] as String);
+        final text = firstPart['text'] as String;
+        return firstPart['thought'] == true
+            ? StreamChunk.thinkingDelta(text)
+            : StreamChunk.delta(text);
       }
 
       // Function call

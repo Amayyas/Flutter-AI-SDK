@@ -52,6 +52,14 @@ class AnthropicMapper {
     } else if (config.topP != null) {
       body['top_p'] = config.topP;
     }
+
+    final thinking = config.thinking;
+    if (thinking != null) {
+      // Adaptive thinking: the older `{type: "enabled", budget_tokens}`
+      // form is deprecated/rejected on current models.
+      body['thinking'] = {'type': 'adaptive'};
+    }
+
     if (config.stopSequences != null) {
       body['stop_sequences'] = config.stopSequences;
     }
@@ -73,16 +81,23 @@ class AnthropicMapper {
       };
     }
 
+    // output_config carries both the thinking effort level and structured
+    // outputs, so they're merged into a single map.
+    final outputConfig = <String, dynamic>{};
+    if (thinking?.effort != null) {
+      outputConfig['effort'] = thinking!.effort!.name;
+    }
     // Structured outputs: Anthropic only supports schema-constrained JSON
     // (there is no plain "JSON mode" without a schema).
     final responseFormat = config.responseFormat;
     if (responseFormat is JsonResponseFormat && responseFormat.schema != null) {
-      body['output_config'] = {
-        'format': {
-          'type': 'json_schema',
-          'schema': responseFormat.schema,
-        },
+      outputConfig['format'] = {
+        'type': 'json_schema',
+        'schema': responseFormat.schema,
       };
+    }
+    if (outputConfig.isNotEmpty) {
+      body['output_config'] = outputConfig;
     }
 
     return body;
@@ -248,6 +263,13 @@ class AnthropicMapper {
       switch (type) {
         case 'text':
           content.add(TextContent(itemMap['text'] as String));
+        case 'thinking':
+          content.add(
+            ThinkingContent(
+              itemMap['thinking'] as String,
+              signature: itemMap['signature'] as String?,
+            ),
+          );
         case 'tool_use':
           toolCalls.add(
             ToolCallContent(
@@ -276,6 +298,10 @@ class AnthropicMapper {
   }
 
   /// Parses a streaming SSE chunk from the Anthropic API.
+  ///
+  /// The signature that authenticates a completed thinking block arrives as
+  /// a separate `signature_delta` event; it isn't attached to the streamed
+  /// [ThinkingContent] (only available on the non-streaming response).
   StreamChunk? parseStreamChunk(String chunk) {
     // Handle SSE format
     if (!chunk.startsWith('data: ')) return null;
@@ -294,6 +320,9 @@ class AnthropicMapper {
             final deltaType = delta['type'] as String?;
             if (deltaType == 'text_delta') {
               return StreamChunk.delta(delta['text'] as String);
+            }
+            if (deltaType == 'thinking_delta') {
+              return StreamChunk.thinkingDelta(delta['thinking'] as String);
             }
             if (deltaType == 'input_json_delta') {
               return StreamChunk(

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import 'package:flutter_ai_sdk/src/config/prompt_caching.dart';
 import 'package:flutter_ai_sdk/src/config/response_format.dart';
+import 'package:flutter_ai_sdk/src/config/thinking_config.dart';
 import 'package:flutter_ai_sdk/src/models/tools/tools.dart';
 
 /// Configuration for AI requests.
@@ -34,6 +35,7 @@ class AIConfig with Equatable {
     this.toolChoice,
     this.responseFormat,
     this.promptCaching,
+    this.thinking,
     this.baseUrl,
     this.timeout,
     this.headers,
@@ -88,6 +90,10 @@ class AIConfig with Equatable {
   /// behavior).
   final PromptCaching? promptCaching;
 
+  /// Extended thinking / reasoning configuration (see [ThinkingConfig] for
+  /// per-provider behavior).
+  final ThinkingConfig? thinking;
+
   /// Custom base URL for the API.
   final String? baseUrl;
 
@@ -115,6 +121,7 @@ class AIConfig with Equatable {
     ToolChoice? toolChoice,
     ResponseFormat? responseFormat,
     PromptCaching? promptCaching,
+    ThinkingConfig? thinking,
     String? baseUrl,
     Duration? timeout,
     Map<String, String>? headers,
@@ -134,6 +141,7 @@ class AIConfig with Equatable {
         toolChoice: toolChoice ?? this.toolChoice,
         responseFormat: responseFormat ?? this.responseFormat,
         promptCaching: promptCaching ?? this.promptCaching,
+        thinking: thinking ?? this.thinking,
         baseUrl: baseUrl ?? this.baseUrl,
         timeout: timeout ?? this.timeout,
         headers: headers ?? this.headers,
@@ -169,6 +177,7 @@ class AIConfig with Equatable {
         toolChoice,
         responseFormat,
         promptCaching,
+        thinking,
         baseUrl,
         timeout,
         headers,

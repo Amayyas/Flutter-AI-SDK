@@ -102,6 +102,19 @@ void main() {
         expect(message.hasImages, isFalse);
       });
 
+      test('hasThinking returns true when thinking content is present', () {
+        final message = Message.assistant([
+          const ThinkingContent('Reasoning...'),
+          const TextContent('Answer'),
+        ]);
+        expect(message.hasThinking, isTrue);
+      });
+
+      test('hasThinking returns false for text-only messages', () {
+        final message = Message.user('Hello');
+        expect(message.hasThinking, isFalse);
+      });
+
       test('hasToolCalls returns true when toolCalls is not empty', () {
         const call = ToolCallContent(
           id: '1',
@@ -280,6 +293,20 @@ void main() {
         final doc = restored.content.single as DocumentContent;
         expect(doc.data, 'aGVsbG8=');
         expect(doc.mimeType, 'application/pdf');
+      });
+
+      test('roundtrips thinking content including its signature', () {
+        final original = Message.assistant([
+          const ThinkingContent('Let me work through this', signature: 'sig'),
+          const TextContent('42'),
+        ]);
+
+        final restored = Message.fromJson(original.toJson());
+
+        final thinking = restored.content.first as ThinkingContent;
+        expect(thinking.text, 'Let me work through this');
+        expect(thinking.signature, 'sig');
+        expect(restored.hasThinking, isTrue);
       });
 
       test('handles tool calls serialization', () {

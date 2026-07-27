@@ -40,6 +40,10 @@ class StreamChunk with Equatable {
   const StreamChunk.delta(String text)
       : this(type: StreamEventType.delta, delta: text);
 
+  /// Creates a thinking/reasoning delta chunk.
+  const StreamChunk.thinkingDelta(String text)
+      : this(type: StreamEventType.thinkingDelta, delta: text);
+
   /// Creates a tool call chunk.
   const StreamChunk.toolCall(ToolCallContent toolCall)
       : this(type: StreamEventType.toolCallDelta, toolCallDelta: toolCall);
@@ -83,6 +87,9 @@ class StreamChunk with Equatable {
   /// Whether this is a delta event.
   bool get isDelta => type == StreamEventType.delta;
 
+  /// Whether this is a thinking/reasoning delta event.
+  bool get isThinkingDelta => type == StreamEventType.thinkingDelta;
+
   /// Whether this is a done event.
   bool get isDone => type == StreamEventType.done;
 
@@ -104,6 +111,7 @@ class StreamChunk with Equatable {
   String toString() => switch (type) {
         StreamEventType.start => 'StreamChunk.start()',
         StreamEventType.delta => 'StreamChunk.delta($delta)',
+        StreamEventType.thinkingDelta => 'StreamChunk.thinkingDelta($delta)',
         StreamEventType.done => 'StreamChunk.done(reason: $finishReason, '
             'tokens: ${usage?.totalTokens})',
         StreamEventType.error => 'StreamChunk.error($error)',

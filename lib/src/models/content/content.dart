@@ -9,6 +9,7 @@ part 'audio_content.dart';
 part 'document_content.dart';
 part 'image_content.dart';
 part 'text_content.dart';
+part 'thinking_content.dart';
 part 'tool_call_content.dart';
 part 'tool_result_content.dart';
 

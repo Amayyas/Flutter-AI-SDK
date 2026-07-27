@@ -181,6 +181,13 @@ class OpenAIMapper {
 
     // Parse content
     final content = <Content>[];
+    // DeepSeek-style reasoning: a sibling `reasoning_content` field on the
+    // message, present when thinking is enabled. Other providers never set
+    // this field, so it's a no-op for them.
+    final reasoningContent = message['reasoning_content'] as String?;
+    if (reasoningContent != null && reasoningContent.isNotEmpty) {
+      content.add(ThinkingContent(reasoningContent));
+    }
     final messageContent = message['content'];
     if (messageContent is String) {
       content.add(TextContent(messageContent));
@@ -253,6 +260,11 @@ class OpenAIMapper {
       }
 
       if (delta == null) return null;
+
+      final reasoningDelta = delta['reasoning_content'] as String?;
+      if (reasoningDelta != null) {
+        return StreamChunk.thinkingDelta(reasoningDelta);
+      }
 
       final content = delta['content'] as String?;
       if (content != null) {

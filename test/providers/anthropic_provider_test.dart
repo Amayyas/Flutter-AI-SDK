@@ -83,6 +83,7 @@ void main() {
       expect(provider.hasCapability(ModelCapability.tools), isTrue);
       expect(provider.hasCapability(ModelCapability.vision), isTrue);
       expect(provider.hasCapability(ModelCapability.streaming), isTrue);
+      expect(provider.hasCapability(ModelCapability.thinking), isTrue);
       expect(provider.hasCapability(ModelCapability.audio), isFalse);
     });
 
@@ -256,6 +257,55 @@ void main() {
       final body = await capturedBody(const AIConfig(apiKey: 'key'));
 
       expect(body.containsKey('cache_control'), isFalse);
+    });
+
+    test('enables adaptive thinking and sends the effort level', () async {
+      final body = await capturedBody(
+        const AIConfig(
+          apiKey: 'key',
+          thinking: ThinkingConfig(effort: ThinkingEffort.high),
+        ),
+      );
+
+      expect(body['thinking'], {'type': 'adaptive'});
+      final outputConfig = body['output_config'] as Map<String, dynamic>;
+      expect(outputConfig['effort'], 'high');
+    });
+
+    test('enables thinking without an effort level', () async {
+      final body = await capturedBody(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+
+      expect(body['thinking'], {'type': 'adaptive'});
+      expect(body.containsKey('output_config'), isFalse);
+    });
+
+    test('merges thinking effort with structured output schema', () async {
+      const schema = {
+        'type': 'object',
+        'properties': {
+          'name': {'type': 'string'},
+        },
+      };
+      final body = await capturedBody(
+        const AIConfig(
+          apiKey: 'key',
+          thinking: ThinkingConfig(effort: ThinkingEffort.low),
+          responseFormat: JsonResponseFormat(schema: schema),
+        ),
+      );
+
+      final outputConfig = body['output_config'] as Map<String, dynamic>;
+      expect(outputConfig['effort'], 'low');
+      final format = outputConfig['format'] as Map<String, dynamic>;
+      expect(format['type'], 'json_schema');
+    });
+
+    test('omits the thinking field when unset', () async {
+      final body = await capturedBody(const AIConfig(apiKey: 'key'));
+
+      expect(body.containsKey('thinking'), isFalse);
     });
 
     test('formats tools in Anthropic format', () async {
@@ -534,6 +584,48 @@ void main() {
       expect(call.arguments, {'city': 'Paris'});
     });
 
+    test('parses thinking blocks with their signature', () async {
+      stubPost(
+        anthropicResponse(
+          content: [
+            {
+              'type': 'thinking',
+              'thinking': 'Let me work through this...',
+              'signature': 'sig_abc',
+            },
+            {'type': 'text', 'text': 'The answer is 42.'},
+          ],
+        ),
+      );
+      final provider = buildProvider(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+      final response = await provider.chat([Message.user('Meaning of life?')]);
+
+      expect(response.thinking, 'Let me work through this...');
+      expect(response.hasThinking, isTrue);
+      expect(response.text, 'The answer is 42.');
+      final thinkingBlock =
+          response.content.whereType<ThinkingContent>().single;
+      expect(thinkingBlock.signature, 'sig_abc');
+    });
+
+    test('ignores redacted_thinking blocks', () async {
+      stubPost(
+        anthropicResponse(
+          content: [
+            {'type': 'redacted_thinking', 'data': 'encrypted-blob'},
+            {'type': 'text', 'text': 'Done.'},
+          ],
+        ),
+      );
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+      final response = await provider.chat([Message.user('Hi')]);
+
+      expect(response.hasThinking, isFalse);
+      expect(response.text, 'Done.');
+    });
+
     for (final (reason, expected) in [
       ('end_turn', FinishReason.stop),
       ('stop_sequence', FinishReason.stop),
@@ -628,6 +720,34 @@ void main() {
       expect(last.finishReason, FinishReason.stop);
       expect(last.usage?.promptTokens, 3);
       expect(last.usage?.completionTokens, 2);
+    });
+
+    test('emits thinking deltas separately from text deltas', () async {
+      stubStream([
+        sse({
+          'type': 'content_block_delta',
+          'delta': {'type': 'thinking_delta', 'thinking': 'Hmm, '},
+        }),
+        sse({
+          'type': 'content_block_delta',
+          'delta': {'type': 'thinking_delta', 'thinking': 'let me see.'},
+        }),
+        sse({
+          'type': 'content_block_delta',
+          'delta': {'type': 'text_delta', 'text': '42.'},
+        }),
+        sse({'type': 'message_stop'}),
+      ]);
+      final provider = buildProvider(
+        const AIConfig(apiKey: 'key', thinking: ThinkingConfig()),
+      );
+      final chunks = await provider.streamChat([Message.user('Hi')]).toList();
+
+      final thinkingText =
+          chunks.where((c) => c.isThinkingDelta).map((c) => c.delta).join();
+      final text = chunks.where((c) => c.isDelta).map((c) => c.delta).join();
+      expect(thinkingText, 'Hmm, let me see.');
+      expect(text, '42.');
     });
 
     test('emits tool call deltas for input_json_delta events', () async {

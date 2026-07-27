@@ -368,6 +368,52 @@ void main() {
       });
     });
 
+    group('ThinkingContent', () {
+      test('creates with text only', () {
+        const content = ThinkingContent('Let me think...');
+
+        expect(content.text, 'Let me think...');
+        expect(content.signature, isNull);
+        expect(content.type, ContentType.thinking);
+      });
+
+      test('creates with a signature', () {
+        const content = ThinkingContent('Reasoning', signature: 'sig_abc');
+
+        expect(content.signature, 'sig_abc');
+      });
+
+      test('toJson returns correct structure', () {
+        const content = ThinkingContent('Reasoning', signature: 'sig_abc');
+        final json = content.toJson();
+
+        expect(json['type'], 'thinking');
+        expect(json['text'], 'Reasoning');
+        expect(json['signature'], 'sig_abc');
+      });
+
+      test('toJson omits signature when absent', () {
+        const content = ThinkingContent('Reasoning');
+        final json = content.toJson();
+
+        expect(json.containsKey('signature'), isFalse);
+      });
+
+      test('equality', () {
+        const c1 = ThinkingContent('a', signature: 's');
+        const c2 = ThinkingContent('a', signature: 's');
+        const c3 = ThinkingContent('a', signature: 'other');
+
+        expect(c1, equals(c2));
+        expect(c1, isNot(equals(c3)));
+      });
+
+      test('toString includes the text', () {
+        const content = ThinkingContent('Reasoning about it');
+        expect(content.toString(), contains('Reasoning about it'));
+      });
+    });
+
     group('ContentType', () {
       test('has all expected values', () {
         expect(ContentType.values, contains(ContentType.text));
@@ -376,6 +422,7 @@ void main() {
         expect(ContentType.values, contains(ContentType.document));
         expect(ContentType.values, contains(ContentType.toolCall));
         expect(ContentType.values, contains(ContentType.toolResult));
+        expect(ContentType.values, contains(ContentType.thinking));
       });
     });
 
