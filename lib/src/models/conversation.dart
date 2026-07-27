@@ -24,11 +24,12 @@ class Conversation {
     this.systemPrompt,
     List<Message>? messages,
     DateTime? createdAt,
+    DateTime? updatedAt,
     this.metadata,
   })  : id = id ?? const Uuid().v4(),
         _messages = messages ?? [],
         createdAt = createdAt ?? DateTime.now(),
-        _updatedAt = DateTime.now();
+        _updatedAt = updatedAt ?? DateTime.now();
 
   /// Creates a [Conversation] from a JSON map.
   factory Conversation.fromJson(Map<String, dynamic> json) {
@@ -44,6 +45,9 @@ class Conversation {
       messages: messages,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'] as String)
           : null,
       metadata: json['metadata'] as Map<String, dynamic>?,
     );

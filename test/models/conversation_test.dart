@@ -162,6 +162,15 @@ void main() {
       expect(restored.metadata?['key'], 'value');
     });
 
+    test('toJson and fromJson roundtrip preserves updatedAt', () {
+      final original = Conversation()..addUserMessage('Hello');
+      final originalUpdatedAt = original.updatedAt;
+
+      final restored = Conversation.fromJson(original.toJson());
+
+      expect(restored.updatedAt, originalUpdatedAt);
+    });
+
     test('equality based on id', () {
       final c1 = Conversation();
       final c2 = Conversation();
