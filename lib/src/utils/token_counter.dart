@@ -133,7 +133,28 @@ class ModelContextLimits {
     'gemini-2.5-flash': 1048576,
   };
 
+  /// Mistral AI model limits.
+  static const Map<String, int> mistral = {
+    'mistral-large-latest': 262144,
+    'mistral-large-2512': 262144,
+  };
+
+  /// xAI model limits.
+  static const Map<String, int> xai = {
+    'grok-4.5': 500000,
+  };
+
+  /// DeepSeek model limits.
+  static const Map<String, int> deepseek = {
+    'deepseek-v4-flash': 1000000,
+  };
+
   /// Gets the context limit for a model.
   static int? getLimit(String model) =>
-      openai[model] ?? anthropic[model] ?? googleAI[model];
+      openai[model] ??
+      anthropic[model] ??
+      googleAI[model] ??
+      mistral[model] ??
+      xai[model] ??
+      deepseek[model];
 }

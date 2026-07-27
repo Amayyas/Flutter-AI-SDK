@@ -22,6 +22,18 @@ enum AIProvider {
 
   /// Ollama provider (locally hosted models: Llama, Qwen, Gemma...)
   ollama,
+
+  /// Mistral AI provider (Mistral Large, Medium, Small...)
+  mistral,
+
+  /// xAI provider (Grok family)
+  xai,
+
+  /// DeepSeek provider (DeepSeek-V, DeepSeek-R...)
+  deepseek,
+
+  /// OpenRouter provider (unified routing across many models)
+  openrouter,
 }
 
 /// Role of a message in a conversation.

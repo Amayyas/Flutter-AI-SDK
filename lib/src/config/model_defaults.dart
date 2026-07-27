@@ -16,12 +16,28 @@ class DefaultModels {
   /// Default Ollama model.
   static const String ollama = 'llama3.1';
 
+  /// Default Mistral AI model.
+  static const String mistral = 'mistral-large-latest';
+
+  /// Default xAI model.
+  static const String xai = 'grok-4.5';
+
+  /// Default DeepSeek model.
+  static const String deepseek = 'deepseek-v4-flash';
+
+  /// Default OpenRouter model.
+  static const String openrouter = 'openrouter/auto';
+
   /// Gets the default model for a provider.
   static String forProvider(AIProvider provider) => switch (provider) {
         AIProvider.openai => openai,
         AIProvider.anthropic => anthropic,
         AIProvider.googleAI => googleAI,
         AIProvider.ollama => ollama,
+        AIProvider.mistral => mistral,
+        AIProvider.xai => xai,
+        AIProvider.deepseek => deepseek,
+        AIProvider.openrouter => openrouter,
       };
 }
 
@@ -42,11 +58,27 @@ class APIEndpoints {
   /// Ollama API base URL (local server).
   static const String ollama = 'http://localhost:11434/api';
 
+  /// Mistral AI API base URL.
+  static const String mistral = 'https://api.mistral.ai/v1';
+
+  /// xAI API base URL.
+  static const String xai = 'https://api.x.ai/v1';
+
+  /// DeepSeek API base URL (no `/v1` segment).
+  static const String deepseek = 'https://api.deepseek.com';
+
+  /// OpenRouter API base URL.
+  static const String openrouter = 'https://openrouter.ai/api/v1';
+
   /// Gets the default endpoint for a provider.
   static String forProvider(AIProvider provider) => switch (provider) {
         AIProvider.openai => openai,
         AIProvider.anthropic => anthropic,
         AIProvider.googleAI => googleAI,
         AIProvider.ollama => ollama,
+        AIProvider.mistral => mistral,
+        AIProvider.xai => xai,
+        AIProvider.deepseek => deepseek,
+        AIProvider.openrouter => openrouter,
       };
 }
