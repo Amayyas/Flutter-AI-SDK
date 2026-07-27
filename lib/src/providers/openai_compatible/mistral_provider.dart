@@ -1,4 +1,5 @@
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/openai_compatible/openai_compatible_provider.dart';
 
@@ -21,7 +22,8 @@ import 'package:flutter_ai_sdk/src/providers/openai_compatible/openai_compatible
 ///   Message.user('Hello!'),
 /// ]);
 /// ```
-class MistralProvider extends OpenAICompatibleProvider {
+class MistralProvider extends OpenAICompatibleProvider
+    implements EmbeddingProvider {
   /// Creates a [MistralProvider].
   ///
   /// A custom HTTP [client] can be injected, mainly for testing.
@@ -39,4 +41,10 @@ class MistralProvider extends OpenAICompatibleProvider {
             ModelCapability.systemPrompt,
           },
         );
+
+  @override
+  Future<EmbeddingResponse> embed(EmbeddingRequest request) => embedViaMapper(
+        request.input,
+        model: request.model ?? DefaultModels.mistralEmbedding,
+      );
 }
