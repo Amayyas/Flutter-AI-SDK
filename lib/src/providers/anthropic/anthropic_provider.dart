@@ -53,6 +53,7 @@ class AnthropicProvider extends BaseProvider {
         ModelCapability.tools,
         ModelCapability.streaming,
         ModelCapability.systemPrompt,
+        ModelCapability.thinking,
       };
 
   /// Anthropic API endpoint for messages.
