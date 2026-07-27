@@ -116,8 +116,9 @@ class LimitedMemory implements Memory {
     }
 
     // Update order tracking
-    _order.remove(conversation.id);
-    _order.add(conversation.id);
+    _order
+      ..remove(conversation.id)
+      ..add(conversation.id);
 
     await delegate.saveConversation(conversation);
   }
@@ -127,8 +128,9 @@ class LimitedMemory implements Memory {
     final conversation = await delegate.loadConversation(id);
     if (conversation != null) {
       // Move to end (most recent)
-      _order.remove(id);
-      _order.add(id);
+      _order
+        ..remove(id)
+        ..add(id);
     }
     return conversation;
   }

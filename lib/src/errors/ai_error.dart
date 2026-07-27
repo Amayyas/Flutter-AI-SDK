@@ -102,8 +102,11 @@ final class AIRateLimitError extends AIError {
   List<Object?> get props => [...super.props, retryAfter];
 
   @override
-  String toString() =>
-      'AIRateLimitError: $message${retryAfter != null ? ' (retry after: ${retryAfter!.inSeconds}s)' : ''}';
+  String toString() {
+    final retrySuffix =
+        retryAfter != null ? ' (retry after: ${retryAfter!.inSeconds}s)' : '';
+    return 'AIRateLimitError: $message$retrySuffix';
+  }
 }
 
 /// Error thrown when the request is invalid.
@@ -127,8 +130,8 @@ final class AIInvalidRequestError extends AIError {
   List<Object?> get props => [...super.props, parameter];
 
   @override
-  String toString() =>
-      'AIInvalidRequestError: $message${parameter != null ? ' (parameter: $parameter)' : ''}';
+  String toString() => 'AIInvalidRequestError: $message'
+      '${parameter != null ? ' (parameter: $parameter)' : ''}';
 }
 
 /// Error thrown when there's a network issue.
@@ -177,8 +180,8 @@ final class AIServerError extends AIError {
   List<Object?> get props => [...super.props, statusCode];
 
   @override
-  String toString() =>
-      'AIServerError: $message${statusCode != null ? ' (status: $statusCode)' : ''}';
+  String toString() => 'AIServerError: $message'
+      '${statusCode != null ? ' (status: $statusCode)' : ''}';
 }
 
 /// Error thrown when the model returns an unexpected response.
@@ -202,8 +205,8 @@ final class AIModelError extends AIError {
   List<Object?> get props => [...super.props, finishReason];
 
   @override
-  String toString() =>
-      'AIModelError: $message${finishReason != null ? ' (reason: $finishReason)' : ''}';
+  String toString() => 'AIModelError: $message'
+      '${finishReason != null ? ' (reason: $finishReason)' : ''}';
 }
 
 /// Error thrown when content is blocked by safety filters.
@@ -225,8 +228,8 @@ final class AIContentFilterError extends AIError {
   List<Object?> get props => [...super.props, categories];
 
   @override
-  String toString() =>
-      'AIContentFilterError: $message${categories != null ? ' (categories: ${categories!.join(', ')})' : ''}';
+  String toString() => 'AIContentFilterError: $message'
+      '${categories != null ? ' (categories: ${categories!.join(', ')})' : ''}';
 }
 
 /// Error thrown when the context is too long.
@@ -252,8 +255,8 @@ final class AIContextLengthError extends AIError {
   List<Object?> get props => [...super.props, maxTokens, requestedTokens];
 
   @override
-  String toString() =>
-      'AIContextLengthError: $message (max: $maxTokens, requested: $requestedTokens)';
+  String toString() => 'AIContextLengthError: $message '
+      '(max: $maxTokens, requested: $requestedTokens)';
 }
 
 /// Error thrown when the provider is not supported.
@@ -275,8 +278,8 @@ final class AIProviderNotSupportedError extends AIError {
   List<Object?> get props => [...super.props, provider];
 
   @override
-  String toString() =>
-      'AIProviderNotSupportedError: $message${provider != null ? ' (provider: $provider)' : ''}';
+  String toString() => 'AIProviderNotSupportedError: $message'
+      '${provider != null ? ' (provider: $provider)' : ''}';
 }
 
 /// Error thrown when a feature is not supported.
@@ -298,8 +301,8 @@ final class AIFeatureNotSupportedError extends AIError {
   List<Object?> get props => [...super.props, feature];
 
   @override
-  String toString() =>
-      'AIFeatureNotSupportedError: $message${feature != null ? ' (feature: $feature)' : ''}';
+  String toString() => 'AIFeatureNotSupportedError: $message'
+      '${feature != null ? ' (feature: $feature)' : ''}';
 }
 
 /// Generic error for unexpected issues.

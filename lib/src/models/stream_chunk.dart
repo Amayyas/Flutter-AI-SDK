@@ -104,8 +104,8 @@ class StreamChunk with Equatable {
   String toString() => switch (type) {
         StreamEventType.start => 'StreamChunk.start()',
         StreamEventType.delta => 'StreamChunk.delta($delta)',
-        StreamEventType.done =>
-          'StreamChunk.done(reason: $finishReason, tokens: ${usage?.totalTokens})',
+        StreamEventType.done => 'StreamChunk.done(reason: $finishReason, '
+            'tokens: ${usage?.totalTokens})',
         StreamEventType.error => 'StreamChunk.error($error)',
         _ => 'StreamChunk(type: $type)',
       };
