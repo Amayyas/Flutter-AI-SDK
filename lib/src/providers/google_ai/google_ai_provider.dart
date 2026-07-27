@@ -47,6 +47,7 @@ class GoogleAIProvider extends BaseProvider {
         ModelCapability.tools,
         ModelCapability.streaming,
         ModelCapability.systemPrompt,
+        ModelCapability.thinking,
       };
 
   /// Google AI API endpoint for generating content.
