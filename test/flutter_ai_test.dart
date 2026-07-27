@@ -7,6 +7,8 @@ class MockProvider extends Mock implements BaseProvider {}
 class MockEmbeddingProvider extends Mock
     implements BaseProvider, EmbeddingProvider {}
 
+class MockBatchProvider extends Mock implements BaseProvider, BatchProvider {}
+
 AIResponse response(String text) => AIResponse(
       id: 'resp_1',
       content: [TextContent(text)],
@@ -20,6 +22,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<Message>[]);
     registerFallbackValue(const EmbeddingRequest(input: []));
+    registerFallbackValue(<BatchRequest>[]);
   });
 
   setUp(() {
@@ -282,6 +285,103 @@ void main() {
           .captured
           .single as EmbeddingRequest;
       expect(request.input, ['a', 'b']);
+    });
+  });
+
+  group('batch', () {
+    test('submitBatch throws AIFeatureNotSupportedError when unsupported',
+        () async {
+      expect(
+        () => ai.submitBatch([
+          BatchRequest(
+            customId: 'q1',
+            messages: [Message.user('Hi')],
+            config: const AIConfig(apiKey: 'key'),
+          ),
+        ]),
+        throwsA(isA<AIFeatureNotSupportedError>()),
+      );
+    });
+
+    test('getBatchStatus throws AIFeatureNotSupportedError when unsupported',
+        () async {
+      expect(
+        () => ai.getBatchStatus('batch_1'),
+        throwsA(isA<AIFeatureNotSupportedError>()),
+      );
+    });
+
+    test('submitBatch delegates to the BatchProvider', () async {
+      final batchProvider = MockBatchProvider();
+      final batchAi = FlutterAI(
+        provider: AIProvider.openai,
+        config: const AIConfig(apiKey: 'key'),
+        customProvider: batchProvider,
+      );
+      when(() => batchProvider.submitBatch(any())).thenAnswer(
+        (_) async =>
+            const BatchJob(id: 'batch_1', status: BatchStatus.validating),
+      );
+
+      final job = await batchAi.submitBatch([
+        BatchRequest(
+          customId: 'q1',
+          messages: [Message.user('Hi')],
+          config: const AIConfig(apiKey: 'key'),
+        ),
+      ]);
+
+      expect(job.id, 'batch_1');
+      final requests = verify(() => batchProvider.submitBatch(captureAny()))
+          .captured
+          .single as List<BatchRequest>;
+      expect(requests.single.customId, 'q1');
+    });
+
+    test('getBatchResults delegates to the BatchProvider', () async {
+      final batchProvider = MockBatchProvider();
+      final batchAi = FlutterAI(
+        provider: AIProvider.openai,
+        config: const AIConfig(apiKey: 'key'),
+        customProvider: batchProvider,
+      );
+      when(() => batchProvider.getBatchResults('batch_1')).thenAnswer(
+        (_) async => const [
+          BatchResult(customId: 'q1', error: 'boom'),
+        ],
+      );
+
+      final results = await batchAi.getBatchResults('batch_1');
+
+      expect(results.single.customId, 'q1');
+      expect(results.single.isSuccess, isFalse);
+    });
+
+    test('waitForBatchCompletion polls until terminal', () async {
+      final batchProvider = MockBatchProvider();
+      final batchAi = FlutterAI(
+        provider: AIProvider.openai,
+        config: const AIConfig(apiKey: 'key'),
+        customProvider: batchProvider,
+      );
+      var call = 0;
+      when(() => batchProvider.getBatchStatus('batch_1')).thenAnswer((_) async {
+        call++;
+        return BatchJob(
+          id: 'batch_1',
+          status: call < 2 ? BatchStatus.inProgress : BatchStatus.completed,
+        );
+      });
+
+      final jobs = await batchAi
+          .waitForBatchCompletion(
+            'batch_1',
+            initialInterval: Duration.zero,
+          )
+          .toList();
+
+      expect(jobs, hasLength(2));
+      expect(jobs.last.status, BatchStatus.completed);
     });
   });
 
