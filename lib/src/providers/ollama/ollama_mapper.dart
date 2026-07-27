@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 
 /// Maps SDK models to and from the Ollama native wire format.
@@ -210,4 +211,32 @@ class OllamaMapper {
         'length' => FinishReason.maxTokens,
         _ => FinishReason.unknown,
       };
+
+  /// Builds the request body for the Ollama embed API.
+  Map<String, dynamic> buildEmbeddingRequestBody(
+    List<String> input, {
+    required String model,
+  }) =>
+      {
+        'model': model,
+        'input': input,
+      };
+
+  /// Parses a response body from the Ollama embed API.
+  EmbeddingResponse parseEmbeddingResponse(Map<String, dynamic> data) {
+    final items = data['embeddings'] as List<dynamic>;
+    final embeddings = items
+        .map(
+          (item) => (item as List<dynamic>)
+              .map((n) => (n as num).toDouble())
+              .toList(),
+        )
+        .toList();
+
+    return EmbeddingResponse(
+      embeddings: embeddings,
+      model: data['model'] as String?,
+      promptTokens: data['prompt_eval_count'] as int?,
+    );
+  }
 }

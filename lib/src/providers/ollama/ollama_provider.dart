@@ -1,4 +1,5 @@
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/ollama/ollama_mapper.dart';
@@ -26,7 +27,7 @@ import 'package:flutter_ai_sdk/src/utils/http_client.dart';
 ///   Message.user('Hello!'),
 /// ]);
 /// ```
-class OllamaProvider extends BaseProvider {
+class OllamaProvider extends BaseProvider implements EmbeddingProvider {
   /// Creates an [OllamaProvider].
   ///
   /// A custom HTTP [client] can be injected, mainly for testing.
@@ -94,5 +95,23 @@ class OllamaProvider extends BaseProvider {
   @override
   void dispose() {
     _client.dispose();
+  }
+
+  /// Ollama embeddings endpoint.
+  String get _embeddingsEndpoint {
+    final base = config.baseUrl ?? APIEndpoints.ollama;
+    return '$base/embed';
+  }
+
+  @override
+  Future<EmbeddingResponse> embed(EmbeddingRequest request) async {
+    final body = _mapper.buildEmbeddingRequestBody(
+      request.input,
+      model: request.model ?? DefaultModels.ollamaEmbedding,
+    );
+    final response = await _client.post(_embeddingsEndpoint, body: body);
+
+    return _mapper
+        .parseEmbeddingResponse(response.data as Map<String, dynamic>);
   }
 }
