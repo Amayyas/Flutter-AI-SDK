@@ -1,4 +1,5 @@
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/openai/openai_mapper.dart';
@@ -87,5 +88,30 @@ abstract class OpenAICompatibleProvider extends BaseProvider {
   @override
   void dispose() {
     _client.dispose();
+  }
+
+  /// Sends an embeddings request via the shared OpenAI-compatible wire
+  /// format.
+  ///
+  /// Not every OpenAI-compatible provider exposes an embeddings endpoint,
+  /// so this is intentionally not part of the public `EmbeddingProvider`
+  /// contract on this base class — only the subclasses that do (currently
+  /// Mistral) implement that interface and delegate to this helper.
+  @protected
+  Future<EmbeddingResponse> embedViaMapper(
+    List<String> input, {
+    required String model,
+  }) async {
+    validateConfig();
+
+    final body = _mapper.buildEmbeddingRequestBody(input, model: model);
+    final response = await _client.post(
+      '${config.baseUrl ?? _defaultBaseUrl}/embeddings',
+      body: body,
+    );
+
+    return _mapper.parseEmbeddingResponse(
+      response.data as Map<String, dynamic>,
+    );
   }
 }

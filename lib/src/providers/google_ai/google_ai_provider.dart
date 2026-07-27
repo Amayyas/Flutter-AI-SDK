@@ -1,4 +1,5 @@
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/google_ai/google_ai_mapper.dart';
@@ -22,7 +23,7 @@ import 'package:flutter_ai_sdk/src/utils/http_client.dart';
 ///   Message.user('Hello!'),
 /// ]);
 /// ```
-class GoogleAIProvider extends BaseProvider {
+class GoogleAIProvider extends BaseProvider implements EmbeddingProvider {
   /// Creates a [GoogleAIProvider].
   ///
   /// A custom HTTP [client] can be injected, mainly for testing.
@@ -112,5 +113,30 @@ class GoogleAIProvider extends BaseProvider {
   @override
   void dispose() {
     _client.dispose();
+  }
+
+  /// Google AI API endpoint for batch embedding generation.
+  String _embeddingsEndpoint(String embeddingModel) {
+    final base = config.baseUrl ?? APIEndpoints.googleAI;
+    return '$base/models/$embeddingModel:batchEmbedContents'
+        '?key=${config.apiKey}';
+  }
+
+  @override
+  Future<EmbeddingResponse> embed(EmbeddingRequest request) async {
+    validateConfig();
+
+    final embeddingModel = request.model ?? DefaultModels.googleAIEmbedding;
+    final body = _mapper.buildEmbeddingRequestBody(
+      request.input,
+      model: embeddingModel,
+    );
+    final response =
+        await _client.post(_embeddingsEndpoint(embeddingModel), body: body);
+
+    return _mapper.parseEmbeddingResponse(
+      response.data as Map<String, dynamic>,
+      model: embeddingModel,
+    );
   }
 }

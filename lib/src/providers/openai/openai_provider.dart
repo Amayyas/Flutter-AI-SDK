@@ -1,4 +1,5 @@
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/base_provider.dart';
 import 'package:flutter_ai_sdk/src/providers/openai/openai_mapper.dart';
@@ -22,7 +23,7 @@ import 'package:flutter_ai_sdk/src/utils/http_client.dart';
 ///   Message.user('Hello!'),
 /// ]);
 /// ```
-class OpenAIProvider extends BaseProvider {
+class OpenAIProvider extends BaseProvider implements EmbeddingProvider {
   /// Creates an [OpenAIProvider].
   ///
   /// A custom HTTP [client] can be injected, mainly for testing.
@@ -84,6 +85,26 @@ class OpenAIProvider extends BaseProvider {
   @override
   StreamChunk? parseStreamChunk(String rawChunk) =>
       _mapper.parseStreamChunk(rawChunk);
+
+  /// OpenAI API endpoint for embeddings.
+  String get _embeddingsEndpoint {
+    final base = config.baseUrl ?? APIEndpoints.openai;
+    return '$base/embeddings';
+  }
+
+  @override
+  Future<EmbeddingResponse> embed(EmbeddingRequest request) async {
+    validateConfig();
+
+    final body = _mapper.buildEmbeddingRequestBody(
+      request.input,
+      model: request.model ?? DefaultModels.openaiEmbedding,
+    );
+    final response = await _client.post(_embeddingsEndpoint, body: body);
+
+    return _mapper
+        .parseEmbeddingResponse(response.data as Map<String, dynamic>);
+  }
 
   @override
   void dispose() {

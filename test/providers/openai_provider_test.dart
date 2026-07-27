@@ -517,6 +517,102 @@ void main() {
     });
   });
 
+  group('embed', () {
+    void stubEmbeddingPost([Map<String, dynamic>? data]) {
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer(
+        (_) async => jsonResponse(
+          data ??
+              {
+                'model': 'text-embedding-3-small',
+                'data': [
+                  {
+                    'embedding': [0.1, 0.2, 0.3],
+                  },
+                ],
+                'usage': {'prompt_tokens': 4},
+              },
+        ),
+      );
+    }
+
+    test('targets the embeddings endpoint with the default model', () async {
+      stubEmbeddingPost();
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+      await provider.embed(const EmbeddingRequest(input: ['Hello']));
+
+      final captured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
+      expect(captured[0], 'https://api.openai.com/v1/embeddings');
+      final body = captured[1] as Map<String, dynamic>;
+      expect(body['model'], 'text-embedding-3-small');
+      expect(body['input'], ['Hello']);
+    });
+
+    test('uses a configured embedding model', () async {
+      stubEmbeddingPost();
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+      await provider.embed(
+        const EmbeddingRequest(input: ['Hi'], model: 'text-embedding-3-large'),
+      );
+
+      final body = verify(
+        () => client.post(
+          any(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured.single as Map<String, dynamic>;
+      expect(body['model'], 'text-embedding-3-large');
+    });
+
+    test('parses embeddings, model and prompt tokens', () async {
+      stubEmbeddingPost({
+        'model': 'text-embedding-3-small',
+        'data': [
+          {
+            'embedding': [0.1, 0.2],
+          },
+          {
+            'embedding': [0.3, 0.4],
+          },
+        ],
+        'usage': {'prompt_tokens': 7},
+      });
+      final provider = buildProvider(const AIConfig(apiKey: 'key'));
+
+      final response = await provider.embed(
+        const EmbeddingRequest(input: ['a', 'b']),
+      );
+
+      expect(response.embeddings, [
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ]);
+      expect(response.model, 'text-embedding-3-small');
+      expect(response.promptTokens, 7);
+    });
+
+    test('throws when the API key is empty', () {
+      final provider = buildProvider(const AIConfig(apiKey: ''));
+
+      expect(
+        () => provider.embed(const EmbeddingRequest(input: ['Hi'])),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+  });
+
   test('dispose releases the HTTP client', () {
     buildProvider(const AIConfig(apiKey: 'key')).dispose();
 

@@ -409,6 +409,81 @@ void main() {
     });
   });
 
+  group('embed', () {
+    void stubEmbeddingPost([Map<String, dynamic>? data]) {
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer(
+        (_) async => jsonResponse(
+          data ??
+              {
+                'model': 'embeddinggemma',
+                'embeddings': [
+                  [0.1, 0.2, 0.3],
+                ],
+                'prompt_eval_count': 3,
+              },
+        ),
+      );
+    }
+
+    test('targets the local embed endpoint with the default model', () async {
+      stubEmbeddingPost();
+      final provider = buildProvider(const AIConfig(apiKey: ''));
+      await provider.embed(const EmbeddingRequest(input: ['Hello']));
+
+      final captured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
+      expect(captured[0], 'http://localhost:11434/api/embed');
+      final body = captured[1] as Map<String, dynamic>;
+      expect(body['model'], DefaultModels.ollamaEmbedding);
+      expect(body['input'], ['Hello']);
+    });
+
+    test('parses multiple embedding vectors and prompt_eval_count', () async {
+      stubEmbeddingPost({
+        'model': 'embeddinggemma',
+        'embeddings': [
+          [0.1, 0.2],
+          [0.3, 0.4],
+        ],
+        'prompt_eval_count': 6,
+      });
+      final provider = buildProvider(const AIConfig(apiKey: ''));
+
+      final response = await provider.embed(
+        const EmbeddingRequest(input: ['a', 'b']),
+      );
+
+      expect(response.embeddings, [
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ]);
+      expect(response.model, 'embeddinggemma');
+      expect(response.promptTokens, 6);
+    });
+
+    test('does not require an API key', () async {
+      stubEmbeddingPost();
+      final provider = buildProvider(const AIConfig(apiKey: ''));
+
+      final response = await provider.embed(
+        const EmbeddingRequest(input: ['Hi']),
+      );
+
+      expect(response.embeddings, isNotEmpty);
+    });
+  });
+
   test('dispose releases the HTTP client', () {
     buildProvider(const AIConfig(apiKey: '')).dispose();
 

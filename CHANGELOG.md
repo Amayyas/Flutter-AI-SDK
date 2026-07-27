@@ -2,6 +2,23 @@
 
 All notable changes to Flutter AI SDK are documented here.
 
+## 1.8.0 - 2026-07-27
+
+### Embeddings
+
+- **`FlutterAI.embed`/`embedBatch`**: new facade methods generating
+  embedding vectors, backed by a new `EmbeddingProvider` interface
+  (deliberately separate from `BaseProvider` — not every chat provider
+  has an embeddings API). Throws `AIFeatureNotSupportedError` on
+  providers that don't implement it (Anthropic, xAI, DeepSeek,
+  OpenRouter).
+- Implemented on **OpenAI** (`text-embedding-3-small`), **Google AI**
+  (`gemini-embedding-001`, via `batchEmbedContents`), **Ollama**
+  (`embeddinggemma`, local, no API key) and **Mistral**
+  (`mistral-embed`, reusing the shared OpenAI-compatible wire format).
+- New `EmbeddingRequest`/`EmbeddingResponse` models and a
+  `cosineSimilarity` utility for comparing vectors.
+
 ## 1.7.0 - 2026-07-27
 
 ### Thinking / reasoning output

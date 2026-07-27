@@ -642,6 +642,96 @@ void main() {
     });
   });
 
+  group('embed', () {
+    void stubEmbeddingPost([Map<String, dynamic>? data]) {
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer(
+        (_) async => jsonResponse(
+          data ??
+              {
+                'embeddings': [
+                  {
+                    'values': [0.1, 0.2, 0.3],
+                  },
+                ],
+              },
+        ),
+      );
+    }
+
+    test('targets batchEmbedContents with the default model', () async {
+      stubEmbeddingPost();
+      final provider = buildProvider(const AIConfig(apiKey: 'g-key'));
+      await provider.embed(const EmbeddingRequest(input: ['Hello']));
+
+      final captured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
+      final url = captured[0] as String;
+      expect(url, contains(':batchEmbedContents'));
+      expect(url, contains('models/${DefaultModels.googleAIEmbedding}'));
+      expect(url, contains('key=g-key'));
+
+      final body = captured[1] as Map<String, dynamic>;
+      final requests = body['requests'] as List<dynamic>;
+      final request = requests.single as Map<String, dynamic>;
+      expect(request['model'], 'models/${DefaultModels.googleAIEmbedding}');
+      final parts = (request['content'] as Map<String, dynamic>)['parts']
+          as List<dynamic>;
+      expect((parts.single as Map<String, dynamic>)['text'], 'Hello');
+    });
+
+    test('sends one request entry per input', () async {
+      stubEmbeddingPost({
+        'embeddings': [
+          {
+            'values': [0.1, 0.2],
+          },
+          {
+            'values': [0.3, 0.4],
+          },
+        ],
+      });
+      final provider = buildProvider(const AIConfig(apiKey: 'g-key'));
+
+      final response = await provider.embed(
+        const EmbeddingRequest(input: ['a', 'b']),
+      );
+
+      expect(response.embeddings, [
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ]);
+      expect(response.model, DefaultModels.googleAIEmbedding);
+    });
+
+    test('uses a configured embedding model', () async {
+      stubEmbeddingPost();
+      final provider = buildProvider(const AIConfig(apiKey: 'g-key'));
+      await provider.embed(
+        const EmbeddingRequest(input: ['Hi'], model: 'custom-embed'),
+      );
+
+      final url = verify(
+        () => client.post(
+          captureAny(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured.single as String;
+      expect(url, contains('models/custom-embed:batchEmbedContents'));
+    });
+  });
+
   test('dispose releases the HTTP client', () {
     buildProvider(const AIConfig(apiKey: 'key')).dispose();
 

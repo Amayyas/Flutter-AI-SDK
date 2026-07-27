@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_ai_sdk/src/config/config.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
 import 'package:flutter_ai_sdk/src/errors/errors.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 
@@ -346,6 +347,43 @@ class GoogleAIMapper {
     } catch (e) {
       return StreamChunk.error(e);
     }
+  }
+
+  /// Builds the request body for the Google AI `batchEmbedContents` API.
+  Map<String, dynamic> buildEmbeddingRequestBody(
+    List<String> input, {
+    required String model,
+  }) =>
+      {
+        'requests': input
+            .map(
+              (text) => {
+                'model': 'models/$model',
+                'content': {
+                  'parts': [
+                    {'text': text},
+                  ],
+                },
+              },
+            )
+            .toList(),
+      };
+
+  /// Parses a response body from the Google AI `batchEmbedContents` API.
+  EmbeddingResponse parseEmbeddingResponse(
+    Map<String, dynamic> data, {
+    required String model,
+  }) {
+    final items = data['embeddings'] as List<dynamic>;
+    final embeddings = items
+        .map(
+          (item) => ((item as Map<String, dynamic>)['values'] as List<dynamic>)
+              .map((n) => (n as num).toDouble())
+              .toList(),
+        )
+        .toList();
+
+    return EmbeddingResponse(embeddings: embeddings, model: model);
   }
 
   /// Parses a finish reason string.
