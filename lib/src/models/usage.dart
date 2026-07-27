@@ -81,7 +81,8 @@ class Usage with Equatable {
 
   @override
   String toString() =>
-      'Usage(prompt: $promptTokens, completion: $completionTokens, total: $totalTokens)';
+      'Usage(prompt: $promptTokens, completion: $completionTokens, '
+      'total: $totalTokens)';
 }
 
 /// Detailed cost information for an AI request.

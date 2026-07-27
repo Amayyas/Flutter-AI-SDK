@@ -491,14 +491,16 @@ void main() {
     });
 
     test('parses prompt cache usage counters', () async {
-      stubPost(anthropicResponse(
-        usage: {
-          'input_tokens': 10,
-          'output_tokens': 5,
-          'cache_read_input_tokens': 900,
-          'cache_creation_input_tokens': 100,
-        },
-      ),);
+      stubPost(
+        anthropicResponse(
+          usage: {
+            'input_tokens': 10,
+            'output_tokens': 5,
+            'cache_read_input_tokens': 900,
+            'cache_creation_input_tokens': 100,
+          },
+        ),
+      );
       final provider = buildProvider(const AIConfig(apiKey: 'key'));
       final response = await provider.chat([Message.user('Hi')]);
 
@@ -554,11 +556,13 @@ void main() {
   group('countTokens', () {
     test('calls the count_tokens endpoint with prompt-shaping fields only',
         () async {
-      when(() => client.post(
-            any(),
-            body: any(named: 'body'),
-            headers: any(named: 'headers'),
-          ),).thenAnswer((_) async => jsonResponse({'input_tokens': 42}));
+      when(
+        () => client.post(
+          any(),
+          body: any(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).thenAnswer((_) async => jsonResponse({'input_tokens': 42}));
       final provider = buildProvider(
         const AIConfig(apiKey: 'key', maxTokens: 1024, temperature: 0.5),
       );
@@ -569,11 +573,13 @@ void main() {
       ]);
 
       expect(tokens, 42);
-      final captured = verify(() => client.post(
-            captureAny(),
-            body: captureAny(named: 'body'),
-            headers: any(named: 'headers'),
-          ),).captured;
+      final captured = verify(
+        () => client.post(
+          captureAny(),
+          body: captureAny(named: 'body'),
+          headers: any(named: 'headers'),
+        ),
+      ).captured;
       expect(captured[0], 'https://api.anthropic.com/v1/messages/count_tokens');
       final body = captured[1] as Map<String, dynamic>;
       expect(body['system'], 'Be helpful.');

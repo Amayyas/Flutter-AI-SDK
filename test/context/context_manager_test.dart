@@ -41,8 +41,9 @@ void main() {
     });
 
     test('addUserMessage and addAssistantMessage work', () {
-      contextManager.addUserMessage('Hello');
-      contextManager.addAssistantMessage('Hi there!');
+      contextManager
+        ..addUserMessage('Hello')
+        ..addAssistantMessage('Hi there!');
 
       expect(contextManager.conversation.length, 2);
     });
@@ -65,10 +66,10 @@ void main() {
     });
 
     test('clear clears conversation', () {
-      contextManager.addUserMessage('Hello');
-      contextManager.addAssistantMessage('Hi!');
-
-      contextManager.clear();
+      contextManager
+        ..addUserMessage('Hello')
+        ..addAssistantMessage('Hi!')
+        ..clear();
 
       expect(contextManager.conversation.isEmpty, isTrue);
     });
@@ -84,8 +85,7 @@ void main() {
     });
 
     test('messages works without system prompt', () {
-      final cm = ContextManager();
-      cm.addMessage(Message.user('Hello'));
+      final cm = ContextManager()..addMessage(Message.user('Hello'));
 
       final messages = cm.messages;
 
@@ -154,8 +154,9 @@ void main() {
 
         contextManager.updates.listen(updates.add);
 
-        contextManager.addMessage(Message.user('Hello'));
-        contextManager.clear();
+        contextManager
+          ..addMessage(Message.user('Hello'))
+          ..clear();
         await Future<void>.delayed(const Duration(milliseconds: 10));
 
         expect(updates.any((u) => u.type == ContextUpdateType.cleared), isTrue);
@@ -164,15 +165,17 @@ void main() {
 
     group('conversation management', () {
       test('conversation getter returns the conversation', () {
-        contextManager.addUserMessage('Hello');
-        contextManager.addAssistantMessage('Hi!');
+        contextManager
+          ..addUserMessage('Hello')
+          ..addAssistantMessage('Hi!');
 
         expect(contextManager.conversation.length, 2);
       });
 
       test('toJson returns JSON-serializable data', () {
-        contextManager.addUserMessage('Hello');
-        contextManager.addAssistantMessage('Hi!');
+        contextManager
+          ..addUserMessage('Hello')
+          ..addAssistantMessage('Hi!');
 
         final json = contextManager.conversation.toJson();
 

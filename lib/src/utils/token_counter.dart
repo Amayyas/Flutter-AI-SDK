@@ -55,10 +55,9 @@ class TokenCounter {
       }
     }
 
-    // Add base overhead
-    total += 3; // Every reply is primed with <|start|>assistant<|message|>
-
-    return total;
+    // Add base overhead (every reply is primed with
+    // <|start|>assistant<|message|>)
+    return total + 3;
   }
 
   /// Checks if the estimated tokens exceed a limit.

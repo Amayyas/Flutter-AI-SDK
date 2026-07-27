@@ -26,10 +26,9 @@ void main() {
     });
 
     test('adds messages', () {
-      final conversation = Conversation();
-
-      conversation.addMessage(Message.user('Hello'));
-      conversation.addMessage(Message.assistant('Hi!'));
+      final conversation = Conversation()
+        ..addMessage(Message.user('Hello'))
+        ..addMessage(Message.assistant('Hi!'));
 
       expect(conversation.length, 2);
       expect(conversation.messages.first.text, 'Hello');
@@ -37,18 +36,14 @@ void main() {
     });
 
     test('addUserMessage adds user message', () {
-      final conversation = Conversation();
-
-      conversation.addUserMessage('Hello');
+      final conversation = Conversation()..addUserMessage('Hello');
 
       expect(conversation.length, 1);
       expect(conversation.messages.first.role, MessageRole.user);
     });
 
     test('addAssistantMessage adds assistant message', () {
-      final conversation = Conversation();
-
-      conversation.addAssistantMessage('Hi!');
+      final conversation = Conversation()..addAssistantMessage('Hi!');
 
       expect(conversation.length, 1);
       expect(conversation.messages.first.role, MessageRole.assistant);
@@ -59,8 +54,9 @@ void main() {
 
       expect(conversation.lastMessage, isNull);
 
-      conversation.addUserMessage('Hello');
-      conversation.addAssistantMessage('Hi!');
+      conversation
+        ..addUserMessage('Hello')
+        ..addAssistantMessage('Hi!');
 
       expect(conversation.lastMessage?.text, 'Hi!');
     });
@@ -71,9 +67,7 @@ void main() {
           Message.user('Hello'),
           Message.assistant('Hi!'),
         ],
-      );
-
-      conversation.clear();
+      )..clear();
 
       expect(conversation.isEmpty, isTrue);
       expect(conversation.length, 0);
@@ -101,9 +95,7 @@ void main() {
           Message.assistant('4'),
           Message.user('5'),
         ],
-      );
-
-      conversation.truncate(3);
+      )..truncate(3);
 
       expect(conversation.length, 3);
       expect(conversation.messages.first.text, '3');
@@ -116,9 +108,7 @@ void main() {
           Message.user('1'),
           Message.assistant('2'),
         ],
-      );
-
-      conversation.truncate(10);
+      )..truncate(10);
 
       expect(conversation.length, 2);
     });

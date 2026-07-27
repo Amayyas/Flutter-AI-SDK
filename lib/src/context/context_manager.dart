@@ -273,6 +273,6 @@ class ContextUpdate {
   final int estimatedTokens;
 
   @override
-  String toString() =>
-      'ContextUpdate(type: $type, messages: $messageCount, tokens: $estimatedTokens)';
+  String toString() => 'ContextUpdate(type: $type, messages: $messageCount, '
+      'tokens: $estimatedTokens)';
 }

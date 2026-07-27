@@ -228,6 +228,6 @@ class Message with Equatable {
   List<Object?> get props => [id, role, content, name, toolCalls, metadata];
 
   @override
-  String toString() =>
-      'Message(role: $role, content: ${text.length > 50 ? '${text.substring(0, 50)}...' : text})';
+  String toString() => 'Message(role: $role, content: '
+      '${text.length > 50 ? '${text.substring(0, 50)}...' : text})';
 }

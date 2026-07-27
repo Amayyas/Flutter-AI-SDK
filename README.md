@@ -602,6 +602,17 @@ class _ChatWidgetState extends State<ChatWidget> {
 | `AINetworkError` | Network issues |
 | `AIServerError` | Server errors |
 
+## Examples
+
+A full set of runnable examples lives in [`example/main.dart`](example/main.dart),
+covering:
+
+- Basic chat (OpenAI), streaming (Anthropic), vision (Google AI)
+- Function calling — both the manual loop and the automatic [`ToolRunner`](#tool-runner-automatic-execution)
+- Error handling and context management
+- [Ollama](#ollama-local-models) (local models, no API key)
+- [Structured outputs](#structured-outputs) with a guaranteed JSON schema
+
 ## Best Practices
 
 1. **Always dispose** - Call `ai.dispose()` when done to release resources

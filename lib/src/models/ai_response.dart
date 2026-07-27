@@ -118,6 +118,6 @@ class AIResponse with Equatable {
       ];
 
   @override
-  String toString() =>
-      'AIResponse(id: $id, finishReason: $finishReason, tokens: ${usage?.totalTokens})';
+  String toString() => 'AIResponse(id: $id, finishReason: $finishReason, '
+      'tokens: ${usage?.totalTokens})';
 }

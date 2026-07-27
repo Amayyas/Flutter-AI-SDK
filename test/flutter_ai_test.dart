@@ -141,8 +141,7 @@ void main() {
   });
 
   group('countTokens', () {
-    test('delegates to the provider with context and extra message',
-        () async {
+    test('delegates to the provider with context and extra message', () async {
       when(() => provider.chat(any())).thenAnswer((_) async => response('Hi'));
       when(() => provider.countTokens(any())).thenAnswer((_) async => 42);
       await ai.chat('Hello');
