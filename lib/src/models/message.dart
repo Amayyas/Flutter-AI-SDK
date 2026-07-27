@@ -144,6 +144,9 @@ class Message with Equatable {
   /// Whether this message contains images.
   bool get hasImages => content.any((c) => c.type == ContentType.image);
 
+  /// Whether this message contains thinking/reasoning content.
+  bool get hasThinking => content.any((c) => c.type == ContentType.thinking);
+
   /// Whether this message contains tool calls.
   bool get hasToolCalls => toolCalls != null && toolCalls!.isNotEmpty;
 
@@ -259,6 +262,11 @@ class Message with Equatable {
           name: json['name'] as String,
           result: json['result'],
           isError: json['is_error'] as bool? ?? false,
+        );
+      case 'thinking':
+        return ThinkingContent(
+          json['text'] as String,
+          signature: json['signature'] as String?,
         );
       default:
         return TextContent(json['text'] as String? ?? '');

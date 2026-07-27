@@ -77,6 +77,9 @@ enum ContentType {
 
   /// Tool/function result.
   toolResult,
+
+  /// Model thinking/reasoning output.
+  thinking,
 }
 
 /// Image detail level for vision models.
@@ -123,6 +126,9 @@ enum StreamEventType {
   /// Content delta received.
   delta,
 
+  /// Thinking/reasoning content delta received.
+  thinkingDelta,
+
   /// Tool call started.
   toolCallStart,
 
@@ -160,4 +166,7 @@ enum ModelCapability {
 
   /// System prompts.
   systemPrompt,
+
+  /// Thinking/reasoning output.
+  thinking,
 }
