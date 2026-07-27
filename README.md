@@ -3,7 +3,7 @@
 A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropic, Google AI, Mistral, xAI, DeepSeek, OpenRouter) with streaming, context management, and multimodal support.
 
 [![CI](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml/badge.svg)](https://github.com/Amayyas/Flutter-AI-SDK/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
+[![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)](https://github.com/Amayyas/Flutter-AI-SDK)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## Features
@@ -20,6 +20,7 @@ A unified Flutter/Dart wrapper for integrating various AI APIs (OpenAI, Anthropi
 - 📊 **Token Counting** - Exact counts via provider endpoints (Anthropic, Google AI) or local estimation
 - 💾 **Prompt Caching** - Up to 90% cheaper repeated contexts (`PromptCaching`)
 - 🗄️ **Persistence** - Save and restore conversations across restarts (`Memory`)
+- 🧠 **Thinking/Reasoning** - Surface model reasoning (Anthropic, Google AI, DeepSeek)
 
 ## Supported Providers
 
@@ -337,6 +338,41 @@ print(followUp.usage?.cachedTokens);     // prefix read from the cache (~10% of 
 | OpenAI | Automatic for prompts ≥ ~1024 tokens; hits reported in `usage.cachedTokens` |
 | Google AI | Implicit caching automatic; hits reported in `usage.cachedTokens` |
 | Ollama | Local KV-cache, always on |
+
+## Thinking / Reasoning
+
+Surface the model's intermediate reasoning — useful for a "thinking..." UI
+or for debugging why the model answered the way it did:
+
+```dart
+final ai = FlutterAI(
+  provider: AIProvider.anthropic,
+  config: AIConfig(
+    apiKey: 'sk-ant-...',
+    thinking: ThinkingConfig(effort: ThinkingEffort.high), // low | medium | high
+  ),
+);
+
+final response = await ai.chat('How many r are in strawberry?');
+print(response.thinking); // the reasoning, if the model produced any
+print(response.text);     // the final answer
+
+// Streaming: thinking arrives as separate delta events
+await for (final chunk in ai.streamChat('...')) {
+  if (chunk.isThinkingDelta) stdout.write(chunk.delta); // reasoning
+  if (chunk.isDelta) stdout.write(chunk.delta);          // final answer
+}
+```
+
+| Provider | Behavior |
+|----------|----------|
+| Anthropic | Adaptive extended thinking; `effort` maps to `output_config.effort` |
+| Google AI | Thought summaries; `effort` maps to `thinkingConfig.thinkingLevel` |
+| DeepSeek | `reasoning_content`; `effort` is ignored (on/off only) |
+| OpenAI, Mistral, xAI, OpenRouter, Ollama | Not supported — `thinking` is ignored |
+
+Thinking output is informational only: it's surfaced on the response but
+isn't replayed back to the model on later turns.
 
 ## Token Counting
 

@@ -2,6 +2,28 @@
 
 All notable changes to Flutter AI SDK are documented here.
 
+## 1.7.0 - 2026-07-27
+
+### Thinking / reasoning output
+
+- **`ThinkingContent`**: new content type surfacing the model's
+  intermediate reasoning, plus `AIResponse.thinking`/`hasThinking` and
+  `Message.hasThinking` convenience accessors.
+- **`AIConfig.thinking`** (`ThinkingConfig`, optional `ThinkingEffort`)
+  opts in per-provider:
+  - Anthropic: adaptive extended thinking (`thinking: {type: "adaptive"}`),
+    effort mapped to `output_config.effort`.
+  - Google AI: `generationConfig.thinkingConfig` (`includeThoughts`,
+    `thinkingLevel`).
+  - DeepSeek: `thinking: {type: "enabled"}`; `reasoning_content` parsed
+    into `ThinkingContent` on any OpenAI-compatible provider that returns
+    it, not just DeepSeek.
+  - Other providers ignore the configuration.
+- Streaming: new `StreamChunk.thinkingDelta`/`isThinkingDelta`, kept
+  separate from regular text deltas so accumulation logic isn't polluted.
+- Thinking output is informational only — it isn't replayed back to the
+  model on later turns.
+
 ## 1.6.0 - 2026-07-27
 
 ### More providers
