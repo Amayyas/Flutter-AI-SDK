@@ -28,6 +28,15 @@ void main() async {
 
   // Example 6: Context management
   await contextManagementExample();
+
+  // Example 7: Ollama (local model, no API key)
+  await ollamaExample();
+
+  // Example 8: ToolRunner (automatic agentic loop)
+  await toolRunnerExample();
+
+  // Example 9: Structured outputs (guaranteed JSON schema)
+  await structuredOutputExample();
 }
 
 /// Example 1: Basic OpenAI usage
@@ -299,5 +308,95 @@ Future<void> contextManagementExample() async {
   } finally {
     ai.dispose();
     contextManager.dispose();
+  }
+}
+
+/// Example 7: Ollama (local model, no API key)
+Future<void> ollamaExample() async {
+  print('\n=== Ollama Example ===\n');
+
+  final ai = FlutterAI(
+    provider: AIProvider.ollama,
+    config: const AIConfig(
+      apiKey: '', // not required for a local Ollama server
+      model: 'llama3.1',
+      // baseUrl: 'http://192.168.1.10:11434/api', // remote Ollama server
+    ),
+  );
+
+  try {
+    final response = await ai.chat('What is Flutter, in one sentence?');
+    print('Response: ${response.text}');
+  } finally {
+    ai.dispose();
+  }
+}
+
+/// Example 8: ToolRunner (automatic agentic loop)
+///
+/// Unlike [functionCallingExample], which handles each tool call manually,
+/// [ToolRunner] executes every requested tool automatically and keeps
+/// looping until the model produces a final answer.
+Future<void> toolRunnerExample() async {
+  print('\n=== ToolRunner Example ===\n');
+
+  final weatherTool = ExecutableTool(
+    definition: Tool(
+      name: 'get_weather',
+      description: 'Get the current weather for a location',
+      parameters: ToolParameters(
+        properties: {
+          'location': ToolProperty.string(
+            description: 'The city and country, e.g., "Paris, France"',
+          ),
+        },
+        required: ['location'],
+      ),
+    ),
+    // Simulate a weather API call
+    executor: (args) async => {'temperature': 22, 'condition': 'sunny'},
+  );
+
+  final runner = ToolRunner.create(
+    provider: AIProvider.anthropic,
+    config: const AIConfig(apiKey: 'your-anthropic-api-key'),
+    tools: [weatherTool],
+    onToolCall: (call) => print('Calling ${call.name}(${call.arguments})'),
+  );
+
+  final result = await runner.run('What is the weather in Paris?');
+  print('Final answer: ${result.text}');
+  print('Tool rounds: ${result.iterations}');
+}
+
+/// Example 9: Structured outputs (guaranteed JSON schema)
+Future<void> structuredOutputExample() async {
+  print('\n=== Structured Output Example ===\n');
+
+  final ai = FlutterAI(
+    provider: AIProvider.openai,
+    config: const AIConfig(
+      apiKey: 'your-openai-api-key',
+      model: 'gpt-5.5',
+      responseFormat: ResponseFormat.json(
+        schema: {
+          'type': 'object',
+          'properties': {
+            'name': {'type': 'string'},
+            'age': {'type': 'integer'},
+          },
+          'required': ['name', 'age'],
+        },
+        strict: true,
+      ),
+    ),
+  );
+
+  try {
+    final response = await ai.chat('Extract: John Smith, 42 years old');
+    // response.text is guaranteed to match the schema above.
+    print('Structured response: ${response.text}');
+  } finally {
+    ai.dispose();
   }
 }
