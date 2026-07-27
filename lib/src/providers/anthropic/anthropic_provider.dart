@@ -1,3 +1,4 @@
+import 'package:flutter_ai_sdk/src/batch/batch.dart';
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/anthropic/anthropic_mapper.dart';
@@ -26,7 +27,7 @@ import 'package:flutter_ai_sdk/src/utils/http_client.dart';
 ///   Message.user('Hello!'),
 /// ]);
 /// ```
-class AnthropicProvider extends BaseProvider {
+class AnthropicProvider extends BaseProvider implements BatchProvider {
   /// Creates an [AnthropicProvider].
   ///
   /// A custom HTTP [client] can be injected, mainly for testing.
@@ -135,5 +136,52 @@ class AnthropicProvider extends BaseProvider {
   @override
   void dispose() {
     _client.dispose();
+  }
+
+  /// Anthropic message batches endpoint.
+  String get _batchesEndpoint {
+    final base = config.baseUrl ?? APIEndpoints.anthropic;
+    return '$base/messages/batches';
+  }
+
+  @override
+  Future<BatchJob> submitBatch(List<BatchRequest> requests) async {
+    validateConfig();
+
+    final body = _mapper.buildBatchRequestBody(
+      requests,
+      defaultModel: defaultModel,
+    );
+    final response = await _client.post(
+      _batchesEndpoint,
+      body: body,
+      headers: _headers,
+    );
+
+    return _mapper.parseBatchJob(response.data as Map<String, dynamic>);
+  }
+
+  @override
+  Future<BatchJob> getBatchStatus(String batchId) async {
+    validateConfig();
+
+    final response = await _client.get(
+      '$_batchesEndpoint/$batchId',
+      headers: _headers,
+    );
+
+    return _mapper.parseBatchJob(response.data as Map<String, dynamic>);
+  }
+
+  @override
+  Future<List<BatchResult>> getBatchResults(String batchId) async {
+    validateConfig();
+
+    final response = await _client.get(
+      '$_batchesEndpoint/$batchId/results',
+      headers: _headers,
+    );
+
+    return _mapper.parseBatchResults(response.data as String);
   }
 }
