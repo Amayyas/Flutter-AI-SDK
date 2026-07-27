@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter_ai_sdk/src/config/config.dart';
 import 'package:flutter_ai_sdk/src/context/context_manager.dart';
 import 'package:flutter_ai_sdk/src/context/persistence/memory.dart';
+import 'package:flutter_ai_sdk/src/embeddings/embeddings.dart';
+import 'package:flutter_ai_sdk/src/errors/errors.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/providers/providers.dart';
 
@@ -402,6 +404,48 @@ class FlutterAI {
 
   /// Gets conversation history.
   List<Message> get history => _contextManager.messages;
+
+  /// Generates an embedding vector for [text].
+  ///
+  /// Throws [AIFeatureNotSupportedError] if the current provider doesn't
+  /// implement [EmbeddingProvider] (Anthropic has no embeddings API, for
+  /// instance).
+  ///
+  /// Example:
+  /// ```dart
+  /// final vector = await ai.embed('Hello, world!');
+  /// ```
+  Future<List<double>> embed(String text, {String? model}) async {
+    final response = await _embeddingProvider.embed(
+      EmbeddingRequest(input: [text], model: model),
+    );
+    return response.embeddings.single;
+  }
+
+  /// Generates embedding vectors for multiple [texts] in a single request.
+  ///
+  /// Throws [AIFeatureNotSupportedError] if the current provider doesn't
+  /// implement [EmbeddingProvider].
+  Future<List<List<double>>> embedBatch(
+    List<String> texts, {
+    String? model,
+  }) async {
+    final response = await _embeddingProvider.embed(
+      EmbeddingRequest(input: texts, model: model),
+    );
+    return response.embeddings;
+  }
+
+  /// The provider cast to [EmbeddingProvider], if it supports embeddings.
+  EmbeddingProvider get _embeddingProvider {
+    if (_provider is! EmbeddingProvider) {
+      throw AIFeatureNotSupportedError(
+        message: '${_providerType.name} does not support embeddings',
+        feature: 'embeddings',
+      );
+    }
+    return _provider as EmbeddingProvider;
+  }
 
   /// Disposes resources.
   void dispose() {

@@ -4,6 +4,9 @@ import 'package:test/test.dart';
 
 class MockProvider extends Mock implements BaseProvider {}
 
+class MockEmbeddingProvider extends Mock
+    implements BaseProvider, EmbeddingProvider {}
+
 AIResponse response(String text) => AIResponse(
       id: 'resp_1',
       content: [TextContent(text)],
@@ -16,6 +19,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(<Message>[]);
+    registerFallbackValue(const EmbeddingRequest(input: []));
   });
 
   setUp(() {
@@ -216,6 +220,68 @@ void main() {
       // context (user + assistant) + appended message
       expect(sent, hasLength(3));
       expect(sent.last.text, 'Follow-up');
+    });
+  });
+
+  group('embed', () {
+    test('throws AIFeatureNotSupportedError when unsupported', () async {
+      expect(
+        () => ai.embed('Hello'),
+        throwsA(isA<AIFeatureNotSupportedError>()),
+      );
+    });
+
+    test('embed returns a single vector via the EmbeddingProvider', () async {
+      final embeddingProvider = MockEmbeddingProvider();
+      final embeddingAi = FlutterAI(
+        provider: AIProvider.openai,
+        config: const AIConfig(apiKey: 'key'),
+        customProvider: embeddingProvider,
+      );
+      when(() => embeddingProvider.embed(any())).thenAnswer(
+        (_) async => const EmbeddingResponse(
+          embeddings: [
+            [0.1, 0.2],
+          ],
+        ),
+      );
+
+      final vector = await embeddingAi.embed('Hello', model: 'custom-model');
+
+      expect(vector, [0.1, 0.2]);
+      final request = verify(() => embeddingProvider.embed(captureAny()))
+          .captured
+          .single as EmbeddingRequest;
+      expect(request.input, ['Hello']);
+      expect(request.model, 'custom-model');
+    });
+
+    test('embedBatch returns one vector per input', () async {
+      final embeddingProvider = MockEmbeddingProvider();
+      final embeddingAi = FlutterAI(
+        provider: AIProvider.openai,
+        config: const AIConfig(apiKey: 'key'),
+        customProvider: embeddingProvider,
+      );
+      when(() => embeddingProvider.embed(any())).thenAnswer(
+        (_) async => const EmbeddingResponse(
+          embeddings: [
+            [0.1, 0.2],
+            [0.3, 0.4],
+          ],
+        ),
+      );
+
+      final vectors = await embeddingAi.embedBatch(['a', 'b']);
+
+      expect(vectors, [
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ]);
+      final request = verify(() => embeddingProvider.embed(captureAny()))
+          .captured
+          .single as EmbeddingRequest;
+      expect(request.input, ['a', 'b']);
     });
   });
 
