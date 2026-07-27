@@ -123,6 +123,67 @@ void main() {
     });
   });
 
+  group('memory persistence', () {
+    test('attachMemory auto-saves on every turn', () async {
+      final memory = InMemoryMemory();
+      when(() => provider.chat(any()))
+          .thenAnswer((_) async => response('Pong'));
+
+      await ai.attachMemory(memory);
+      await ai.chat('Ping');
+      // Auto-save runs fire-and-forget off the context update stream.
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final loaded = await memory.loadConversation(ai.conversation.id);
+      expect(loaded?.length, 2);
+    });
+
+    test('detachMemory stops auto-saving', () async {
+      final memory = InMemoryMemory();
+      when(() => provider.chat(any()))
+          .thenAnswer((_) async => response('Pong'));
+      await ai.attachMemory(memory);
+
+      await ai.detachMemory();
+      await ai.chat('Ping');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final loaded = await memory.loadConversation(ai.conversation.id);
+      expect(loaded?.length, 0);
+    });
+
+    test('saveConversation persists once without attaching', () async {
+      final memory = InMemoryMemory();
+      when(() => provider.chat(any()))
+          .thenAnswer((_) async => response('Pong'));
+      await ai.chat('Ping');
+
+      await ai.saveConversation(memory);
+
+      final loaded = await memory.loadConversation(ai.conversation.id);
+      expect(loaded?.length, 2);
+    });
+
+    test('loadConversation replaces the current conversation', () async {
+      final memory = InMemoryMemory();
+      final saved = Conversation(title: 'Restored')
+        ..addUserMessage('From before');
+      await memory.saveConversation(saved);
+
+      final result = await ai.loadConversation(memory, saved.id);
+
+      expect(result, isTrue);
+      expect(ai.conversation.id, saved.id);
+      expect(ai.history, hasLength(1));
+    });
+
+    test('loadConversation returns false for an unknown id', () async {
+      final memory = InMemoryMemory();
+
+      expect(await ai.loadConversation(memory, 'missing'), isFalse);
+    });
+  });
+
   group('context management', () {
     test('clearContext empties the history', () async {
       when(() => provider.chat(any()))

@@ -184,5 +184,80 @@ void main() {
         expect((json['messages'] as List).length, 2);
       });
     });
+
+    group('memory persistence', () {
+      test('attachMemory saves immediately and on every update', () async {
+        final memory = InMemoryMemory();
+        contextManager.addUserMessage('Before attaching');
+
+        await contextManager.attachMemory(memory);
+        expect(
+          (await memory.loadConversation(contextManager.conversation.id))
+              ?.length,
+          1,
+        );
+
+        contextManager.addAssistantMessage('After attaching');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        expect(
+          (await memory.loadConversation(contextManager.conversation.id))
+              ?.length,
+          2,
+        );
+      });
+
+      test('detachMemory stops auto-saving further updates', () async {
+        final memory = InMemoryMemory();
+        await contextManager.attachMemory(memory);
+        await contextManager.detachMemory();
+
+        contextManager.addUserMessage('Not saved');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        final loaded =
+            await memory.loadConversation(contextManager.conversation.id);
+        expect(loaded?.length, 0);
+      });
+
+      test('attaching a new memory replaces the previous one', () async {
+        final first = InMemoryMemory();
+        final second = InMemoryMemory();
+        await contextManager.attachMemory(first);
+
+        await contextManager.attachMemory(second);
+        contextManager.addUserMessage('Goes to second only');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        final id = contextManager.conversation.id;
+        expect((await first.loadConversation(id))?.length, 0);
+        expect((await second.loadConversation(id))?.length, 1);
+      });
+
+      test('loadFromMemory replaces the current conversation', () async {
+        final memory = InMemoryMemory();
+        final saved = Conversation(title: 'Restored')
+          ..addUserMessage('Hello from the past');
+        await memory.saveConversation(saved);
+
+        final result = await contextManager.loadFromMemory(memory, saved.id);
+
+        expect(result, isTrue);
+        expect(contextManager.conversation.id, saved.id);
+        expect(contextManager.conversation.title, 'Restored');
+      });
+
+      test(
+          'loadFromMemory returns false and keeps the current conversation '
+          'for an unknown id', () async {
+        final memory = InMemoryMemory();
+        contextManager.addUserMessage('Keep me');
+
+        final result = await contextManager.loadFromMemory(memory, 'missing');
+
+        expect(result, isFalse);
+        expect(contextManager.conversation.length, 1);
+      });
+    });
   });
 }

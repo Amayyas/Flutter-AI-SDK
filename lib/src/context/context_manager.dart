@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_ai_sdk/src/context/persistence/memory.dart';
 import 'package:flutter_ai_sdk/src/models/models.dart';
 import 'package:flutter_ai_sdk/src/utils/token_counter.dart';
 
@@ -53,6 +54,9 @@ class ContextManager {
 
   /// Stream of context updates.
   Stream<ContextUpdate> get updates => _updateController.stream;
+
+  /// Subscription auto-saving to an attached [Memory], if any.
+  StreamSubscription<ContextUpdate>? _memorySubscription;
 
   /// Gets the current conversation.
   Conversation get conversation => _conversation;
@@ -130,6 +134,39 @@ class ContextManager {
   List<Message> getMessagesForRequest() {
     _enforceContextLimit();
     return messages;
+  }
+
+  /// Attaches [memory] so the conversation is saved to it automatically
+  /// after every update (message added/removed, cleared, truncated).
+  ///
+  /// Saves the current conversation once immediately, then again on every
+  /// subsequent update. Replaces any previously attached memory.
+  Future<void> attachMemory(Memory memory) async {
+    await detachMemory();
+    await memory.saveConversation(_conversation);
+    _memorySubscription = updates.listen((_) {
+      unawaited(memory.saveConversation(_conversation));
+    });
+  }
+
+  /// Stops auto-saving to the currently attached [Memory], if any.
+  Future<void> detachMemory() async {
+    await _memorySubscription?.cancel();
+    _memorySubscription = null;
+  }
+
+  /// Loads conversation [id] from [memory] and replaces the current
+  /// conversation.
+  ///
+  /// Returns `false` and leaves the current conversation untouched if no
+  /// conversation with that ID exists in [memory].
+  Future<bool> loadFromMemory(Memory memory, String id) async {
+    final loaded = await memory.loadConversation(id);
+    if (loaded == null) return false;
+
+    _conversation = loaded;
+    _emitUpdate(ContextUpdateType.reset);
+    return true;
   }
 
   /// Enforces the context token limit.
@@ -220,6 +257,7 @@ class ContextManager {
 
   /// Disposes resources.
   void dispose() {
+    unawaited(_memorySubscription?.cancel());
     _updateController.close();
   }
 }
