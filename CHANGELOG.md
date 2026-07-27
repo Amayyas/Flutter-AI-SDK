@@ -2,6 +2,26 @@
 
 All notable changes to Flutter AI SDK are documented here.
 
+## 1.5.0 - 2026-07-11
+
+### Conversation persistence
+
+- **`Memory`**: wired up the (previously dormant, unused since v1.0.0)
+  `Memory`/`InMemoryMemory`/`LimitedMemory` classes to `ContextManager` and
+  `FlutterAI` — `attachMemory`/`detachMemory` for automatic background
+  saves, `saveConversation`/`loadConversation` for one-shot save/restore.
+- **`JsonFileMemory`**: new file-based implementation (one JSON file per
+  conversation); resolves to a stub throwing `UnsupportedError` on the web,
+  where `dart:io` is unavailable. No new dependency in the main package.
+- **`ConversationSummary`**: lightweight metadata via `Memory.listSummaries`
+  for building a conversation-list UI without loading full histories.
+- Split `context/memory.dart` into a `context/persistence/` module
+  (one class per file), matching the rest of the codebase.
+- Fixed `Conversation`/`Message` JSON round-tripping: `updatedAt` was
+  dropped on `Conversation.fromJson`; audio and document content silently
+  turned into empty text on deserialization; base64 images lost their
+  `detail` level and were mis-parsed as URLs.
+
 ## 1.4.0 - 2026-07-08
 
 ### Prompt caching & universal document input
